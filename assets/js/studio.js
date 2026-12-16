@@ -6,6 +6,16 @@
   const DEFAULT_STATE = {
     pinned: [],
     completedModules: [],
+    module301: {
+      stepsUnlocked: 1,
+      matStepsUnlocked: 1,
+      simInteracted: false,
+      transformVisited: [],
+      twinSeen: false,
+      bugs: {},
+      pyRun: false,
+      specChecks: {}
+    },
     module311: {
       coldRecallDone: [],
       mathGatePassed: false,
@@ -24,6 +34,7 @@
       return {
         ...structuredClone(DEFAULT_STATE),
         ...parsed,
+        module301: { ...structuredClone(DEFAULT_STATE.module301), ...(parsed.module301 || {}) },
         module311: { ...structuredClone(DEFAULT_STATE.module311), ...(parsed.module311 || {}) }
       };
     } catch {

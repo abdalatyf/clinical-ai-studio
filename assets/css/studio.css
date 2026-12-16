@@ -740,3 +740,96 @@ details.studio-drawer[open] summary::after {
 .mt-2 { margin-top: 0.7rem; }
 .mt-3 { margin-top: 1rem; }
 .mb-0 { margin-bottom: 0; }
+
+/* Deep Interactive Textbook Components (T3.0 - T3.1+) */
+.ar-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.14rem 0.5rem;
+  border-radius: 7px;
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.38);
+  color: #fde68a;
+  font-size: 0.84rem;
+  font-weight: 700;
+  direction: rtl;
+}
+
+.anatomy-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.65rem;
+}
+
+@media (min-width: 720px) {
+  .anatomy-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1120px) {
+  .anatomy-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.anatomy-item {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--cyan);
+  border-radius: var(--radius-sm);
+  padding: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.anatomy-item.tone-emerald { border-top-color: var(--emerald); }
+.anatomy-item.tone-amber { border-top-color: var(--amber); }
+.anatomy-item.tone-rose { border-top-color: var(--rose); }
+
+.anatomy-sym {
+  font-size: 1.08rem;
+  font-weight: 800;
+}
+
+.stepper-box {
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  padding: 0.9rem;
+}
+
+.step-item {
+  padding: 0.7rem 0.85rem;
+  border-radius: 8px;
+  border-left: 3px solid var(--cyan);
+  background: rgba(56, 189, 248, 0.06);
+  margin-top: 0.6rem;
+}
+
+.step-item.step-done {
+  border-left-color: var(--emerald);
+  background: rgba(52, 211, 153, 0.07);
+}
+
+.video-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  min-height: 56px;
+  padding: 0.8rem 1rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--fg);
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.video-card:hover {
+  border-color: var(--cyan);
+  background: var(--surface-elevated);
+  text-decoration: none;
+}
