@@ -568,6 +568,7 @@ Status: READY FOR 5-MIN LAPTOP ORAL FALSIFICATION GRILL -> EXAM 3.1.1`;
             <td>${cyy.toFixed(2)}</td>
             <td>$\\lambda_2 = $ <strong>${l2.toFixed(3)}</strong></td>
           </tr>`;
+        CS.renderMath(document.getElementById("cov-matrix-body"));
 
         const isIllusion = sPlatelet > 15;
         document.getElementById("pc1-ratio-txt").textContent = `${pc1Pct.toFixed(2)}% ${isIllusion ? "(Unit Noise Illusion!)" : "(Balanced Axis)"}`;
@@ -579,8 +580,9 @@ Status: READY FOR 5-MIN LAPTOP ORAL FALSIFICATION GRILL -> EXAM 3.1.1`;
         document.getElementById("pc2-bar").style.width = `${Math.max(0.4, pc2Pct).toFixed(2)}%`;
 
         document.getElementById("pca-diagnosis-msg").innerHTML = isIllusion
-          ? `Because raw Platelets scale is <code>${sPlatelet}×</code> wider, variance ($\propto \sigma^2$) locks <strong>PC1 horizontally (${deg.toFixed(1)}°)</strong> with <code>${pc1Pct.toFixed(2)}%</code> apparent variance — erasing Creatinine's true correlation ($r = ${r.toFixed(2)}$)!`
+          ? `Because raw Platelets scale is <code>${sPlatelet}×</code> wider, variance ($\\propto \\sigma^2$) locks <strong>PC1 horizontally (${deg.toFixed(1)}°)</strong> with <code>${pc1Pct.toFixed(2)}%</code> apparent variance — erasing Creatinine's true correlation ($r = ${r.toFixed(2)}$)!`
           : `At <strong>1× Z-Scored</strong> parity, both features share unit variance. PC1 tilts naturally along <strong>${deg.toFixed(1)}°</strong> capturing correlated inflammation + renal dysfunction (${pc1Pct.toFixed(1)}% vs. ${pc2Pct.toFixed(1)}%).`;
+        CS.renderMath(document.getElementById("pca-diagnosis-msg"));
 
         // Render Canvas (isometric scaling around shared view window to make unit collapse visceral)
         const rect = pcaCanvas.getBoundingClientRect();
@@ -684,6 +686,7 @@ Status: READY FOR 5-MIN LAPTOP ORAL FALSIFICATION GRILL -> EXAM 3.1.1`;
             btn.setAttribute("data-tone", "safe");
             fb.style.color = "var(--emerald)";
             fb.innerHTML = "Exact. For $C$, $C\\boldsymbol{v}_1 = 1.6\\boldsymbol{v}_1$ and $C\\boldsymbol{v}_2 = 0.4\\boldsymbol{v}_2$. In NumPy, <code>np.linalg.eigh(np.diag([4, 1]))</code> sorts <strong>ascending</strong> <code>[1.0, 4.0]</code>, so forgetting <code>[::-1]</code> projects patients onto the smallest noise eigenvector!";
+            CS.renderMath(fb);
             mState.mathGatePassed = true;
             updateProgressUI();
           } else {
