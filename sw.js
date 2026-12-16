@@ -1,5 +1,5 @@
 /* Clinical AI Studio PWA v2.1 Service Worker — 100% Self-Hosted Offline Cache */
-const CACHE_VERSION = "clinical-ai-studio-v2.1.0";
+const CACHE_VERSION = "clinical-ai-studio-v2.1.1";
 
 const APP_SHELL_ASSETS = [
   "./",

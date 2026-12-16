@@ -72,7 +72,7 @@
             <button type="button" class="seg-btn is-active" data-tone="cyan" data-tf="id">Identity $I$</button>
             <button type="button" class="seg-btn" data-tone="safe" data-tf="stretch">Stretch</button>
             <button type="button" class="seg-btn" data-tone="cyan" data-tf="shear">Shear</button>
-            <button type="button" class="seg-btn" data-tone="bug" data-tf="singular">Singular ($\det=0$)</button>
+            <button type="button" class="seg-btn" data-tone="bug" data-tf="singular">Singular ($\\det=0$)</button>
             <button type="button" class="seg-btn" data-tone="safe" data-tf="sym">Symmetric (2 Eigen Axes)</button>
           </div>
           <div class="canvas-box"><canvas data-tf-canvas class="sim-canvas"></canvas></div>
@@ -356,7 +356,7 @@
           <div class="canvas-box"><canvas data-sig-canvas class="sim-canvas"></canvas></div>
           <div class="grid-2" style="gap:0.65rem;">
             <div class="slider-row">
-              <label class="slider-label"><span>Clinical Logit $z = w^\top x + b$</span><code data-sig-z-lbl>1.5</code></label>
+              <label class="slider-label"><span>Clinical Logit $z = w^\\top x + b$</span><code data-sig-z-lbl>1.5</code></label>
               <input data-sig-z type="range" min="-8" max="8" step="0.25" value="1.5" />
             </div>
             <div class="slider-row">
@@ -415,7 +415,7 @@
       const bce = trueY === 1 ? -Math.log(pSafe) : -Math.log(1 - pSafe);
 
       const ro = hostEl.querySelector("[data-sig-readout]");
-      ro.innerHTML = `<div class="text-sm mono">$\hat{p}=\\sigma(${z.toFixed(2)})=$ <strong style="color:var(--cyan);">${(p * 100).toFixed(1)}%</strong> &nbsp;|&nbsp; Odds $e^z=${odds > 1000 ? odds.toExponential(1) : odds.toFixed(2)}$ &nbsp;|&nbsp; Slope $\\sigma'(z)=${slope.toFixed(4)}$</div>
+      ro.innerHTML = `<div class="text-sm mono">$\\hat{p}=\\sigma(${z.toFixed(2)})=$ <strong style="color:var(--cyan);">${(p * 100).toFixed(1)}%</strong> &nbsp;|&nbsp; Odds $e^z=${odds > 1000 ? odds.toExponential(1) : odds.toFixed(2)}$ &nbsp;|&nbsp; Slope $\\sigma'(z)=${slope.toFixed(4)}$</div>
         <div class="text-sm mt-1"><strong>Binary Cross-Entropy Loss ($y=${trueY}$):</strong> <strong style="color:${bce > 2 ? "var(--rose)" : "var(--emerald)"};">${bce.toFixed(3)}</strong> ${bce > 2 ? "— High penalty for confident clinical mistake!" : "(flat saturated tail when confident & right)"}</div>`;
       renderMath(ro);
 
