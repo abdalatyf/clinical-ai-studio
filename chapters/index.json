@@ -7,24 +7,26 @@
       "topic": "Topic 3.0 · Math Bridge",
       "title": "Vectors, Matrix Shapes, Dot Products & 2×2 Geometry",
       "source_note": "Nield Ch. 4 · Prince App. A–B · Arabic Bridge",
-      "summary": "Notation anatomy strips, Arabic Thanawiya Azharia glossary, 3-patient step-by-step arithmetic, 2D dot-product & matrix transformation canvases, and * vs @ Pyodide traps.",
+      "summary": "6 deep sub-lessons from zero, Arabic Thanawiya glossary, worked tables, interactive 2D dot/transform canvases, live Pyodide sandboxes, and 3-layer intuition drawers.",
       "status": "live"
     },
     {
       "module_id": "3.0.2",
+      "cartridge": "chapters/3_0_2.json",
       "topic": "Topic 3.0 · Math Bridge",
       "title": "Functions, e^x / ln(x), Partial Derivatives & Chain Rule",
-      "source_note": "Nield Ch. 1 · 3Blue1Brown Calculus",
-      "summary": "Arabic قاعدة السلسلة bridge, partial derivative step-by-step trace, and 1D/2D convex descent.",
-      "status": "queued"
+      "source_note": "Nield Ch. 1 · Prince Ch. 7 / App. B · 3Blue1Brown",
+      "summary": "5 deep sub-lessons on e^x/ln(x), log-odds, piecewise sigmoid overflow, gradient descent sign traps, centered finite differences, and 3-node hand-worked Chain Rule backprop.",
+      "status": "live"
     },
     {
       "module_id": "3.0.3",
+      "cartridge": "chapters/3_0_3.json",
       "topic": "Topic 3.0 · Math Bridge",
       "title": "Clinical Bayes PPV, Sample Variance & Covariance",
       "source_note": "Nield Ch. 2–3 · Prince App. C · StatQuest",
-      "summary": "Base-rate collapse visualizers, unbiased ddof=1 variance, and hand-worked sample covariance matrix C.",
-      "status": "queued"
+      "summary": "5 deep sub-lessons with live Bayes base-rate grid, Z-scores, Bessel ddof=1 vs NumPy ddof=0 traps, Pearson vs covariance lab, and full hand-worked C = (Z^T Z)/(N-1).",
+      "status": "live"
     },
     {
       "module_id": "3.1.1",

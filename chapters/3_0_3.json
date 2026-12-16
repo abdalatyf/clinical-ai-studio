@@ -1,0 +1,399 @@
+{
+  "module_id": "3.0.3",
+  "title": "Clinical Bayes PPV, Sample Variance (ddof=1) & Covariance Matrix",
+  "track": 3,
+  "runtime_mode": "pyodide",
+  "subtitle": "Topic 3.0 Math Bridge · Arabic Thanawiya الاحتمال الشرطي والتباين · Nield Ch. 2–3 & Prince App. C",
+  "gate0_cold_recall": [
+    {
+      "id": "cr_303_gd",
+      "source": "Module 3.0.2 (Optimization)",
+      "prompt": "Why does gradient descent update weights using w = w - lr * grad instead of adding + lr * grad?",
+      "rubric": "The gradient vector points in the direction of steepest ascent (uphill, increasing loss L). Subtracting it moves downhill opposite the slope toward the minimum.",
+      "fail_criteria": "Auto-FAIL if learner says 'because gradient is negative' — gradient can be positive OR negative depending on position."
+    },
+    {
+      "id": "cr_303_bce",
+      "source": "Module 3.0.2 (Numerical Stability)",
+      "prompt": "In Binary Cross-Entropy loss, what numerical crash happens if an unclipped model outputs probability p = 0.0 on a sample whose true label is y = 0?",
+      "rubric": "Even though y=0 should zero out y*log(p), np.log(0.0) yields -inf and IEEE-754 evaluates 0.0 * (-inf) as NaN, poisoning downstream gradients.",
+      "fail_criteria": "Auto-FAIL if learner claims 0 * log(0) safely evaluates to 0 in NumPy."
+    }
+  ],
+  "stage1_intuition": {
+    "preflight_videos": [
+      {
+        "title": "3Blue1Brown — Bayes theorem, the geometry of changing beliefs",
+        "duration": "~15 min",
+        "why": "Visualizes PPV collapse as overlapping rectangle areas rather than abstract algebra.",
+        "url": "https://www.youtube.com/watch?v=HZGCoVF3YvM"
+      },
+      {
+        "title": "StatQuest — Covariance, Clearly Explained!",
+        "duration": "~12 min",
+        "why": "Connects biomarker co-variation and ddof=1 directly into PCA covariance matrices.",
+        "url": "https://www.youtube.com/watch?v=qtaqvPAeEJY"
+      }
+    ],
+    "bedside_isomorphism": "Bayes Theorem IS clinical triage: a 95%-sensitive, 95%-specific rapid test still produces mostly false alarms if ward sepsis prevalence is only 1%. And Sample Covariance C = (1/(N-1)) Z^T Z IS the patient correlation table that Topic 3.1.1 decomposes into Principal Components!",
+    "arabic_glossary": [
+      { "sym": "$P(D+ \\mid +)$", "en": "Positive Predictive Value (Conditional Prob)", "ar": "الاحتمال الشرطي (القيمة التنبؤية الموجبة)", "np": "tp / (tp + fp)" },
+      { "sym": "$E[X],\\ \\mu$", "en": "Expectation / Population Mean", "ar": "التوقع الرياضي / الوسط الحسابي", "np": "np.mean(x)" },
+      { "sym": "$s^2 = \\frac{1}{N-1}\\sum (x_i - \\bar{x})^2$", "en": "Unbiased Sample Variance (Bessel ddof=1)", "ar": "تباين العينة (مع تصحيح بيسل)", "np": "np.var(x, ddof=1)" },
+      { "sym": "$\\text{cov}(X, Y)$", "en": "Sample Covariance (joint co-variation)", "ar": "التغاير بين متغيرين", "np": "np.cov(x, y, ddof=1)" },
+      { "sym": "$r = \\frac{\\text{cov}(X, Y)}{s_X s_Y}$", "en": "Pearson Correlation Coefficient", "ar": "معامل ارتباط بيرسون", "np": "np.corrcoef(x, y)[0, 1]" },
+      { "sym": "$C = \\frac{1}{N-1} Z^\\top Z$", "en": "Sample Covariance Matrix", "ar": "مصفوفة التغاير", "np": "np.cov(X, rowvar=False)" }
+    ],
+    "lessons": [
+      {
+        "id": "l303_1",
+        "code": "3.1",
+        "title": "Conditional Probability & Clinical Bayes PPV (Why 95% ≠ 95%)",
+        "est_minutes": 6,
+        "narrative_blocks": [
+          {
+            "heading": "The #1 Statistical Blind Spot in Medicine: Swapping Sensitivity and PPV",
+            "paragraphs": [
+              "In Thanawiya probability, you learned <strong>Conditional Probability</strong> <span class=\"ar-chip\">الاحتمال الشرطي</span>: $P(A \\mid B) = \\frac{P(A \\cap B)}{P(B)}$. Notice the vertical bar means: <em>restrict your entire universe strictly to cases where $B$ actually happened!</em>",
+              "Here is why smart clinicians and junior ML engineers alike fail bedside reasoning: they confuse two opposite conditional directions!<br>1. <strong>Sensitivity</strong> $= P(+ \\mid D+)$ answers: <em>'Out of sick patients, what fraction test positive?'</em><br>2. <strong>Positive Predictive Value (PPV)</strong> $= P(D+ \\mid +)$ answers what the physician at 3 AM actually needs: <em>'My patient's alert just fired POSITIVE — what is the probability they ACTUALLY have sepsis?'</em>",
+              "<strong>Bayes' Theorem</strong> <span class=\"ar-chip\">نظرية بايز</span> connects them:<br>$$\\text{PPV} = P(D+ \\mid +) = \\frac{P(+ \\mid D+) P(D+)}{P(+ \\mid D+) P(D+) + P(+ \\mid D-) P(D-)} = \\frac{\\text{TP}}{\\text{TP} + \\text{FP}}$$"
+            ],
+            "callout": {
+              "tone": "danger",
+              "title": "Base-Rate Fallacy: Why 1% Sepsis Prevalence Triggers 84% False Alarms",
+              "text": "When a disease is rare (1% prevalence), the healthy negative pool ($99\\%$) is $99\\times$ larger than the sick pool ($1\\%$). Even a tiny $5\\%$ false-positive rate on 9,900 healthy stays creates nearly 500 false alarms — drowning out the ~95 true sepsis patients!"
+            },
+            "worked_examples": [
+              {
+                "title": "Worked Example: Natural-Frequency 10,000-Patient ICU Cohort",
+                "prompt": "A screening model has Sensitivity = 95% and Specificity = 95% ($\\text{FPR} = 5\\%$). Screen $N = 10{,}000$ ward admissions where true sepsis prevalence $P(D+) = 1\\%$.",
+                "steps": [
+                  "<strong>Step 1 — Split Cohort by True Disease Status:</strong><br>True Septic ($1\\%$ of $10{,}000$) = $\\mathbf{100}$ patients.<br>True Healthy ($99\\%$ of $10{,}000$) = $\\mathbf{9{,}900}$ patients.",
+                  "<strong>Step 2 — Apply Model Sensitivity &amp; Specificity:</strong><br>True Positives (TP) = $95\\% \\times 100 = \\mathbf{95}$ septic alerts (5 missed FN).<br>False Positives (FP) = $5\\% \\times 9{,}900 = \\mathbf{495}$ false alarms!",
+                  "<strong>Step 3 — Compute PPV (Restrict Universe to Positive Alerts!):</strong><br>Total positive alerts $= \\text{TP} + \\text{FP} = 95 + 495 = \\mathbf{590}$.<br>$\\text{PPV} = \\frac{95}{590} \\approx \\mathbf{16.1\\%}$! Five out of six positive alerts are false alarms despite '95% accuracy'!"
+                ]
+              }
+            ]
+          }
+        ],
+        "inline_canvas": {
+          "type": "bayes_ppv_and_covariance",
+          "initialTab": "bayes"
+        },
+        "runnable_demo": {
+          "title": "Compute Bayes PPV Across Ward vs ICU Prevalence Live",
+          "code": "def clinical_ppv(prev, sens=0.95, spec=0.95):\n    tp = prev * sens\n    fp = (1.0 - prev) * (1.0 - spec)\n    return tp / (tp + fp)\n\nfor name, p in [('Outpatient Clinic (0.5%)', 0.005), ('General Ward (1.0%)', 0.01), ('ICU Shock Cohort (25%)', 0.25)]:\n    print(f'{name:26s} -> PPV = {clinical_ppv(p)*100:5.1f}%')",
+          "takeaway": "Drag the Prevalence slider from 1% up to 25% in the grid above and compare! Same model, same AUROC, totally different clinical precision (PR-AUC in Track 03.2)."
+        },
+        "confused_drawer": {
+          "ar_cue": "الاحتمال الشرطي ح(أ | ب) يقصر فضاء العينة على الحالات التي تحقق فيها الحدث ب فقط",
+          "layer1": "Don't memorize Bayes' formula fractions if your brain freezes — use <strong>Natural Frequencies</strong> on 10,000 people! Draw two boxes: 100 sick vs 9,900 well. Count green true alarms vs red false alarms, then divide green / (green + red). Done in 10 seconds!",
+          "layer2": "Why did AUROC stay '95% awesome' while PPV collapsed to 16.1%? Because AUROC only compares TPR vs FPR separately (neither changes when prevalence drops!), whereas PPV mixes TP and FP into one alert queue!",
+          "layer3": "Bayes' update in log-odds form becomes simple addition: $\\ln\\text{Odds}(D+|+) = \\ln\\text{Odds}(D+) + \\ln\\frac{\\text{Sens}}{1-\\text{Spec}}$, known clinically as the Fagan nomogram likelihood ratio LR+."
+        },
+        "micro_check": {
+          "prompt": "A screening clinic finds TP = 10 true positives, FP = 40 false positives, FN = 2 false negatives, and TN = 948 true negatives. What is the Positive Predictive Value (PPV)?",
+          "options": [
+            "83.3% (10 / 12)",
+            "20.0% (10 / 50)",
+            "95.9% (958 / 1000)",
+            "5.0% (50 / 1000)"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Careful: 10 / 12 = TP / (TP + FN) is SENSITIVITY (recall), NOT PPV!",
+            "Spot on! PPV restricts attention to the 50 POSITIVE tests (10 TP + 40 FP): 10 / 50 = 0.20 = 20.0%.",
+            "Accuracy (TP + TN) / N hides false-positive collapse in imbalanced clinical cohorts.",
+            "50 / 1000 is the positive alert rate, not the fraction of alerts that are truly diseased."
+          ]
+        }
+      },
+      {
+        "id": "l303_2",
+        "code": "3.2",
+        "title": "Bernoulli vs Gaussian Clinical Labs, Expectation & Z-Scores",
+        "est_minutes": 5,
+        "narrative_blocks": [
+          {
+            "heading": "Two Probability Shapes Running All of Track 03",
+            "paragraphs": [
+              "Every biomarker and outcome variable you model in Topic 3.1–3.4 falls under one of two foundational distributions:",
+              "<strong>1. Bernoulli($p$) — Coin Flip Outcomes:</strong> Models binary clinical events $Y \\in \\{0, 1\\}$ (30-day readmission, in-hospital death, AKI yes/no) with mean $E[Y] = p$ and variance $\\text{Var}(Y) = p(1-p)$. Maximizing Bernoulli log-likelihood literally produces Binary Cross-Entropy loss from Lesson 2.2!",
+              "<strong>2. Gaussian / Normal($\\mu, \\sigma^2$) — Continuous Bell-Curve Labs:</strong> Models continuous measurements around an expected mean $\\mu = E[X]$ <span class=\"ar-chip\">التوقع الرياضي</span> with spread standard deviation $\\sigma$. Converting any raw lab $x_i$ into a <strong>Z-score</strong> puts every biomarker onto the exact same ruler:<br>$$z_i = \\frac{x_i - \\mu}{\\sigma}$$<br>A patient with $z = +2.0$ sits 2 standard deviations above the cohort average — whether that lab was Creatinine (`mg/dL`) or Platelets (`/uL`)!"
+            ],
+            "worked_examples": [
+              {
+                "title": "Worked Example: Clinical Z-Score Equating Two Totally Different Lab Scales",
+                "prompt": "Cohort mean & std: Creatinine $\\mu=1.0,\\ \\sigma=0.5\\text{ mg/dL}$; WBC $\\mu=8{,}000,\\ \\sigma=2{,}000\\text{ /uL}$. Patient K has Creatinine = `2.5` and WBC = `12,000`. Which biomarker is MORE abnormal relative to the cohort?",
+                "steps": [
+                  "<strong>Creatinine Z-score:</strong> $z_{\\text{Cr}} = \\frac{2.5 - 1.0}{0.5} = \\frac{1.5}{0.5} = \\mathbf{+3.0\\sigma}$.",
+                  "<strong>WBC Z-score:</strong> $z_{\\text{WBC}} = \\frac{12{,}000 - 8{,}000}{2{,}000} = \\frac{4{,}000}{2{,}000} = \\mathbf{+2.0\\sigma}$.",
+                  "<strong>Clinical Verdict:</strong> Even though WBC looks huge (`+4,000` raw change vs `+1.5` Cr), Creatinine is $+3.0$ standard deviations extreme — far rarer and clinically more alarming!"
+                ]
+              }
+            ]
+          }
+        ],
+        "runnable_demo": {
+          "title": "Verify Z-Score Zero-Mean & Unit-Variance Invariance Live",
+          "code": "import numpy as np\ncr = np.array([0.8, 1.0, 1.2, 2.5, 1.5])\nmu = cr.mean()\nsd = cr.std(ddof=1)\nz = (cr - mu) / sd\nprint('Z-scores:', np.round(z, 3))\nprint('Mean of Z:', round(float(z.mean()), 10), '| Std(ddof=1) of Z:', round(float(z.std(ddof=1)), 6))",
+          "takeaway": "Wait until Lesson 3.3 to see why ddof=1 vs ddof=0 changes sd by sqrt(N/(N-1)) — especially on small clinical cohorts!"
+        },
+        "confused_drawer": {
+          "ar_cue": "التوقع الرياضي هو القيمة المتوسطة المرجحة، والدرجة المعيارية z تقيس البعد بوحدات الانحراف المعياري",
+          "layer1": "Z-score is simply asking: <em>'How many typical steps ($\\sigma$) away from normal ($\\mu$) is this patient?'</em> Units completely cancel out (<code>(mg/dL) / (mg/dL) = dimensionless</code>), making Platelets and Creatinine directly comparable!",
+          "layer2": "Why does Bernoulli variance $p(1-p)$ peak at $p=0.5$ ($0.25$) and vanish to $0$ at $p=0$ or $p=1$? Because if $100\\%$ of ICU stays live ($p=1$), there is zero uncertainty — every outcome is identical!",
+          "layer3": "Critical ML Rule (Track 03.2): In cross-validation, $\\mu$ and $\\sigma$ MUST be computed strictly on <code>X_train</code> and reused verbatim to standardize <code>X_val</code> — never compute them across the combined full dataset (data leakage)."
+        },
+        "micro_check": {
+          "prompt": "Why does Z-score standardization fix the PCA/distance problem where Platelets (~250,000/uL) drowned out Creatinine (~1.1 mg/dL)?",
+          "options": [
+            "It sets every biomarker's mean to 1 and drops outliers > 3",
+            "It makes every biomarker dimensionless with mean 0 and variance 1 (scale = 1.0)",
+            "It turns Gaussian data into Bernoulli 0/1 flags",
+            "It deletes Creatinine correlations"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Z-scoring centers mean to 0 (not 1) and retains outliers proportionally without deleting patients.",
+            "Spot on! Mean = 0 and variance/std = 1 across every column puts all features on identical unit-variance footing.",
+            "Z-scores remain continuous real numbers centered around 0.",
+            "Scaling each column linearly preserves exact correlation structure r!"
+          ]
+        }
+      },
+      {
+        "id": "l303_3",
+        "code": "3.3",
+        "title": "Sample Variance & Bessel's Correction (ddof=1 vs NumPy ddof=0)",
+        "est_minutes": 6,
+        "narrative_blocks": [
+          {
+            "heading": "Measuring Patient Spread: Why N - 1 Replaces N in Samples",
+            "paragraphs": [
+              "Suppose Ward A and Ward B both have average serum Potassium $4.2\\text{ mEq/L}$. In Ward A every patient sits between $4.0$ and $4.4$. In Ward B patients swing wildly from $2.9$ to $5.6$. The mean cannot tell them apart — <strong>Variance</strong> <span class=\"ar-chip\">التباين</span> measures average squared distance from the mean.",
+              "Now watch a notorious silent discrepancy between Python libraries:<br>• <strong>NumPy default:</strong> <code>np.var(x)</code> uses <code>ddof=0</code> (divides by $N$ — the formula ONLY valid when you possess the entire universe population!).<br>• <strong>Pandas &amp; Biostatistics default:</strong> <code>df['lab'].var()</code> and <code>np.cov(..., ddof=1)</code> divide by <strong>$N - 1$ (Bessel's Correction)</strong>:<br>$$s^2 = \\frac{1}{N - 1} \\sum_{i=1}^N (x_i - \\bar{x})^2$$",
+              "Why $N - 1$? Because we do NOT know the true population mean $\\mu$ — we had to estimate it using our OWN sample's average $\\bar{x}$! That sample mean $\\bar{x}$ hugs the sample points closer than the true $\\mu$ does, shrinking squared deviations slightly. Dividing by $N - 1$ instead of $N$ corrects that downward bias!"
+            ],
+            "worked_examples": [
+              {
+                "title": "Worked Example: Computing Unbiased Sample Variance & Std by Hand",
+                "prompt": "Compute sample mean $\\bar{x}$, sample variance $s^2$ (<code>ddof=1</code>), and sample std $s$ for $x = [2.0,\\ 4.0,\\ 6.0]$.",
+                "steps": [
+                  "<strong>Step 1 — Sample Mean:</strong> $\\bar{x} = \\frac{2 + 4 + 6}{3} = \\mathbf{4.0}$.",
+                  "<strong>Step 2 — Centered Deviations &amp; Squares:</strong><br>$(2 - 4)^2 = (-2)^2 = 4$<br>$(4 - 4)^2 = 0^2 = 0$<br>$(6 - 4)^2 = (+2)^2 = 4$<br>Sum of squares $= 4 + 0 + 4 = \\mathbf{8.0}$.",
+                  "<strong>Step 3 — Divide by $N - 1 = 2$ (NOT 3!):</strong><br>Sample Variance $s^2 = \\frac{8.0}{3 - 1} = \\mathbf{4.0}$ &rarr; Sample Std $s = \\sqrt{4.0} = \\mathbf{2.0}$.<br>*(Silent NumPy Trap: calling bare <code>np.var([2, 4, 6])</code> returns $8/3 = \\mathbf{2.667}$ because <code>ddof=0</code>!)*"
+                ]
+              }
+            ]
+          }
+        ],
+        "inline_twin_trace": {
+          "leaked_label": "BUGGY: Bare np.var(x) -> ddof=0 Biased!",
+          "true_label": "SAFE: Explicit ddof=1 (Sample Parity)",
+          "leaked_code": "# Silent Biased Variance in NumPy\ns2_numpy = np.var(labs)      # ddof=0 divides by N!\ns2_pandas = df['labs'].var() # ddof=1 divides by N-1 -> MISMATCH!",
+          "true_code": "# Consistent Clinical Biostatistics (ddof=1)\ns2_numpy = np.var(labs, ddof=1)  # Bessel correction N - 1\nsd_numpy = np.std(labs, ddof=1)  # matches Pandas & R var() identically!"
+        },
+        "runnable_demo": {
+          "title": "Check NumPy ddof=0 vs ddof=1 & Single-Sample Trap",
+          "code": "import numpy as np\nx = np.array([2.0, 4.0, 6.0])\nprint('Bare np.var(x) [ddof=0]:', round(float(np.var(x)), 4))\nprint('Sample np.var(x, ddof=1):', round(float(np.var(x, ddof=1)), 4))\n\n# Note: ddof=1 on N=1 patient creates 0 / 0 = NaN!\none_patient = np.array([4.0])\nprint('Single sample variance ddof=1:', np.var(one_patient, ddof=1))",
+          "takeaway": "Always specify ddof=1 explicitly for clinical sample statistics, AND check len(x) >= 2 before calling ddof=1!"
+        },
+        "confused_drawer": {
+          "ar_cue": "التباين يقيس تشتت القيم حول الوسط الحسابي، ونقسم في العينة على (ن - 1) لمنع التحيز للأسفل",
+          "layer1": "Imagine guessing the variance of all Egyptians' heights from just 2 people `[170, 174]`. Their sample average is `172`, so their deviations from `172` are `[-2, +2]`. What if you happened to know the true national average was `168`? Then their deviations from `168` would be `[+2, +6]` — MUCH bigger! Estimating $\\bar{x}$ from the data always steals 1 degree of freedom (`N - 1`), making deviations look artificially tighter unless we compensate.",
+          "layer2": "Why does `np.std` with 1 patient return `NaN`? Because $N - 1 = 0$, and dividing $0^2 = 0$ by $0$ gives `NaN`!",
+          "layer3": "Notice `sklearn.preprocessing.StandardScaler()` uses biased `ddof=0` internally when standardizing ML features (negligible for large $N$), whereas covariance estimation and clinical statistical inference (R, SPSS, Pandas, `np.cov`) standardize on `ddof=1`."
+        },
+        "micro_check": {
+          "prompt": "What does `np.var([10.0, 14.0])` (default `ddof=0`) return vs `np.var([10.0, 14.0], ddof=1)`?",
+          "options": [
+            "Both return 4.0",
+            "ddof=0 returns 4.0; ddof=1 returns 8.0",
+            "ddof=0 returns 2.0; ddof=1 returns 4.0",
+            "ddof=1 is smaller than ddof=0"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Wait: N = 2, mean = 12, deviations = [-2, +2], sum of squares = 4 + 4 = 8.",
+            "Spot on! Sum of squares = 8. Dividing by N=2 (ddof=0) gives 4.0; dividing by N-1=1 (ddof=1) gives 8.0!",
+            "Check the squares: (-2)^2 + (+2)^2 = 4 + 4 = 8, not 4.",
+            "Dividing by a SMALLER denominator (N - 1 < N) always makes sample variance LARGER, correcting downward bias."
+          ]
+        }
+      },
+      {
+        "id": "l303_4",
+        "code": "3.4",
+        "title": "Covariance vs Pearson Correlation (Joint Biomarker Coupling)",
+        "est_minutes": 6,
+        "narrative_blocks": [
+          {
+            "heading": "How Two Labs Move Together: Covariance (التغاير) vs Correlation (r)",
+            "paragraphs": [
+              "Variance tells us how ONE lab fluctuates alone. Clinical diagnosis asks: <strong>when Creatinine rises above cohort mean, does Lactate ALSO rise together?</strong>",
+              "<strong>Sample Covariance</strong> <span class=\"ar-chip\">التغاير</span> multiplies patient $i$'s centered deviations on BOTH labs:<br>$$\\text{cov}(X, Y) = \\frac{1}{N - 1} \\sum_{i=1}^N (x_i - \\bar{x})(y_i - \\bar{y})$$<br>• When patient $i$ is HIGH on both ($+ \\cdot +$) OR LOW on both ($- \\cdot -$), the product is <strong>positive</strong>.<br>• When one rises while the other falls ($+ \\cdot -$), covariance is <strong>negative</strong>.<br>• If independent, positive and negative products cancel near <strong>zero</strong>.",
+              "<strong>Limitation of Covariance:</strong> Its magnitude explodes with units! Multiplying variable $X$ by $1000$ multiplies $\\text{cov}(X,Y)$ by $1000$. Dividing covariance by both standard deviations creates unitless <strong>Pearson Correlation</strong> <span class=\"ar-chip\">معامل ارتباط بيرسون</span> strictly bounded in $[-1, +1]$:<br>$$r = \\frac{\\text{cov}(X, Y)}{s_X \\, s_Y}$$"
+            ],
+            "worked_examples": [
+              {
+                "title": "Worked Example: Exact Hand Covariance & Correlation for 3 Patients",
+                "prompt": "Given $x = [1, 2, 3]$ and $y = [2, 4, 6]$ (perfectly coupled), compute $\\text{cov}(x, y)$ and $r$.",
+                "steps": [
+                  "<strong>1. Means &amp; Centered Vectors:</strong> $\\bar{x}=2$, $\\bar{y}=4$. Centered: $z_x = [-1, 0, +1]$, $z_y = [-2, 0, +2]$.",
+                  "<strong>2. Dot Product of Centered Deviations / $(N - 1)$:</strong><br>$(-1)(-2) + (0)(0) + (+1)(+2) = 2 + 0 + 2 = 4$. Divide by $N - 1 = 2$: $\\text{cov}(x, y) = 4 / 2 = \\mathbf{2.0}$.",
+                  "<strong>3. Sample Stds &amp; Pearson $r$:</strong><br>$s_x = \\sqrt{(1+0+1)/2} = 1.0$, $s_y = \\sqrt{(4+0+4)/2} = 2.0$.<br>$r = \\frac{\\text{cov}(x, y)}{s_x s_y} = \\frac{2.0}{(1.0)(2.0)} = \\mathbf{+1.00}$! Look closely: $r$ is literally the <strong>Cosine Similarity of mean-centered vectors!</strong>"
+                ]
+              }
+            ]
+          }
+        ],
+        "inline_canvas": {
+          "type": "bayes_ppv_and_covariance",
+          "initialTab": "cov"
+        },
+        "runnable_demo": {
+          "title": "Verify Pearson r == Cosine Similarity of Centered Vectors!",
+          "code": "import numpy as np\nx = np.array([1.0, 2.0, 4.0, 5.0])\ny = np.array([2.2, 3.8, 7.9, 10.1])\nzx, zy = x - x.mean(), y - y.mean()\ncov_xy = (zx @ zy) / (len(x) - 1)\nr_formula = cov_xy / (np.std(x, ddof=1) * np.std(y, ddof=1))\ncosine_centered = (zx @ zy) / (np.linalg.norm(zx) * np.linalg.norm(zy))\nprint('cov_xy:', round(float(cov_xy), 4))\nprint('Pearson r:', round(float(r_formula), 6), '| Centered cosine:', round(float(cosine_centered), 6))",
+          "takeaway": "Pearson correlation r is literally Cosine Similarity after subtracting each column's mean — unifying Geometry (3.0.1) and Statistics (3.0.3)!"
+        },
+        "confused_drawer": {
+          "ar_cue": "التغاير يتأثر بوحدات القياس، أما معامل ارتباط بيرسون فمحصور دائماً بين [-1، +1] وهو تماماً جتا الزاوية بعد الطرح من الوسط",
+          "layer1": "Covariance is like height difference in raw meters vs millimeters — multiplying numbers by 1,000 inflates covariance 1,000x. Dividing by $s_X s_Y$ converts covariance into a clean percentage-like alignment score between `-1.0` and `+1.0`.",
+          "layer2": "Wait: can Pearson correlation $r = 0$ happen even when $X$ and $Y$ are strongly related? YES! Take $x = [-2, -1, 0, 1, 2]$ and U-shaped $y = x^2 = [4, 1, 0, 1, 4]$. Covariance $= 0$ because linear slope is flat — zero correlation only means zero *LINEAR* trend, NOT independence!",
+          "layer3": "Notice why $(N - 1)$ cancels out completely when computing Pearson $r = \\frac{\\frac{1}{N-1} z_x^\\top z_y}{\\sqrt{\\frac{\\|z_x\\|^2}{N-1}}\\sqrt{\\frac{\\|z_y\\|^2}{N-1}}} = \\frac{z_x^\\top z_y}{\\|z_x\\|_2 \\|z_y\\|_2}$!"
+        },
+        "micro_check": {
+          "prompt": "You convert Serum Creatinine from `mg/dL` to `umol/L` (multiplying every value by `88.4`). What happens to $\\text{cov}(\\text{Cr}, \\text{Lactate})$ vs Pearson correlation $r$?",
+          "options": [
+            "Both cov and r multiply by 88.4",
+            "cov multiplies by 88.4, while Pearson r remains unchanged",
+            "cov stays unchanged, while r divides by 88.4",
+            "cov multiplies by 88.4^2"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Pearson r divides by s_Cr, canceling the 88.4 factor so r stays strictly inside [-1, +1]!",
+            "Spot on! Scaling ONE variable by k scales cov(kX, Y) by k (= 88.4), while Pearson r divides out both stds and stays unit-invariant! (Variance of X alone scales by k^2).",
+            "Other way around: raw covariance carries units, correlation is dimensionless.",
+            "Only self-variance Var(kX) = k^2 Var(X) squares k; cross-covariance multiplies by k once."
+          ]
+        }
+      },
+      {
+        "id": "l303_5",
+        "code": "3.5",
+        "title": "Sample Covariance Matrix C = (1/(N-1)) Z^T Z (Bridge to Module 3.1.1 PCA)",
+        "est_minutes": 7,
+        "narrative_blocks": [
+          {
+            "heading": "Putting All 3 Topic-3.0 Skills Together in ONE Equation",
+            "paragraphs": [
+              "Everything you learned across `3.0.1` (matrix transpose & `@`), `3.0.2` (derivatives), and `3.0.3` (mean centering & `ddof=1`) now fuses into the master equation launching Topic 3.1:<br>$$Z = X - \\bar{\\boldsymbol{x}}, \\qquad C = \\frac{1}{N - 1} Z^\\top Z \\in \\mathbb{R}^{D \\times D}$$",
+              "Check the shapes! If $Z$ has shape $(N \\times D)$ (patients × biomarkers), then $Z^\\top$ is $(D \\times N)$, so $Z^\\top Z$ has shape $(D \\times N) @ (N \\times D) = (D \\times D)$ — a <strong>square symmetric $D \\times D$ biomarker relationship matrix</strong> (3 patients or 3,000,000 patients — $C$ is always just $D \\times D$!).",
+              "<strong>Read the cells of $C$ like a map:</strong><br>• <strong>Diagonal cells $C_{jj}$:</strong> sample variance $s_j^2$ of biomarker $j$!<br>• <strong>Off-diagonal cells $C_{jk} = C_{kj}$:</strong> sample covariance between biomarker $j$ and biomarker $k$ (symmetric $C = C^\\top$!)."
+            ],
+            "callout": {
+              "tone": "danger",
+              "title": "Two Deadly NumPy Traps: Forgetting Mean-Centering & np.cov(X) Row Default",
+              "text": "<strong>Trap 1:</strong> Computing <code>(X.T @ X) / (N - 1)</code> WITHOUT subtracting column means first computes the uncentered second moment — completely corrupting PCA!<br><strong>Trap 2:</strong> In NumPy, <code>np.cov(X)</code> expects variables as ROWS by default (<code>rowvar=True</code>), returning an <code>(N, N)</code> patient matrix instead of <code>(D, D)</code>! Always pass <code>np.cov(X, rowvar=False, ddof=1)</code>!"
+            },
+            "tiny_steppers": [
+              {
+                "id": "ts_303_covmat",
+                "title": "Complete Hand-Worked 2×2 Covariance Matrix on 3 Patients",
+                "intro": "Cohort X (3×2) holds [F1, F2] = [[1, 2], [2, 4], [3, 6]]. Compute C step by step without shortcuts:",
+                "steps": [
+                  "<strong>Step 1 — Subtract Column Means ($\\bar{x}_1 = 2,\\ \\bar{x}_2 = 4$):</strong><br>$Z = X - [2, 4] = \\begin{bmatrix} -1 & -2 \\\\ 0 & 0 \\\\ +1 & +2 \\end{bmatrix}_{(3 \\times 2)}$.",
+                  "<strong>Step 2 — Multiply $Z^\\top Z$:</strong><br>$Z^\\top = \\begin{bmatrix} -1 & 0 & +1 \\\\ -2 & 0 & +2 \\end{bmatrix}_{(2 \\times 3)}$.<br>$(0,0)$: $(-1)^2 + 0 + 1^2 = \\mathbf{2}$. &nbsp; $(0,1) = (1,0)$: $(-1)(-2) + 0 + (1)(2) = \\mathbf{4}$. &nbsp; $(1,1)$: $(-2)^2 + 0 + 2^2 = \\mathbf{8}$.<br>So $Z^\\top Z = \\begin{bmatrix} 2 & 4 \\\\ 4 & 8 \\end{bmatrix}$.",
+                  "<strong>Step 3 — Divide by $N - 1 = 2$:</strong><br>$C = \\frac{1}{2} \\begin{bmatrix} 2 & 4 \\\\ 4 & 8 \\end{bmatrix} = \\begin{bmatrix} \\mathbf{1.0} & \\mathbf{2.0} \\\\ \\mathbf{2.0} & \\mathbf{4.0} \\end{bmatrix}$! Notice $\\text{Var}(F1)=1.0$, $\\text{Var}(F2)=4.0$, $\\text{cov}=2.0$ — AND $\\det(C) = (1)(4) - (2)^2 = 0$ because F2 = 2 * F1! Ready for Module 3.1.1 PCA!"
+                ]
+              }
+            ]
+          }
+        ],
+        "runnable_demo": {
+          "title": "Verify (1/(N-1)) Z.T @ Z == np.cov(X, rowvar=False, ddof=1)",
+          "code": "import numpy as np\nX = np.array([[1.0, 2.0], [2.0, 4.0], [3.0, 6.0]])\nZ = X - X.mean(axis=0)\nC_manual = (Z.T @ Z) / (len(X) - 1)\nC_numpy = np.cov(X, rowvar=False, ddof=1)\nprint('Manual C:\\n', C_manual)\nprint('Parity check:', np.allclose(C_manual, C_numpy))\nprint('TRAP default np.cov(X) shape:', np.cov(X).shape, '(wrong N x N!)')",
+          "takeaway": "Manual (Z.T @ Z) / (N - 1) matches np.cov(X, rowvar=False, ddof=1) down to floating-point machine precision!"
+        },
+        "confused_drawer": {
+          "ar_cue": "مصفوفة التغاير C متماثلة على النظم (D × D): قطرها الرئيسي يحتوي على التباينات وخارجه التغاير المشترك",
+          "layer1": "Wait — why did we write $Z^\\top Z$ instead of $Z Z^\\top$? Check shapes! $Z$ is $(1000 \\times 5)$ (1,000 patients, 5 labs). We want relationships between the <strong>5 labs</strong> (`5×5`), NOT a giant 1,000×1,000 table! $(5 \\times 1000) @ (1000 \\times 5)$ gives exact `(5, 5)`!",
+          "layer2": "Why did `np.cov(X)` return `(3, 3)` in our code box? Because NumPy inherited old MATLAB conventions treating rows as variables! With scikit-learn/ML data matrices `(N, D)`, ALWAYS pass `rowvar=False`!",
+          "layer3": "Notice covariance $C$ is guaranteed symmetric Positive Semi-Definite (PSD: all eigenvalues $\\lambda_k \\ge 0$) because for any vector $\\boldsymbol{v}$, $\\boldsymbol{v}^\\top C \\boldsymbol{v} = \\frac{1}{N-1}\\|Z\\boldsymbol{v}\\|_2^2 \\ge 0$. That exact PSD guarantee lets Module 3.1.1 use `np.linalg.eigh(C)`!"
+        },
+        "micro_check": {
+          "prompt": "You collect a centered biomarker matrix $Z$ with `500` patients and `6` labs (`Z.shape == (500, 6)`). Which formula yields the unbiased `(6, 6)` sample covariance matrix?",
+          "options": [
+            "(Z @ Z.T) / 499",
+            "(Z.T @ Z) / 500",
+            "(Z.T @ Z) / 499  (identical to np.cov(X, rowvar=False, ddof=1))",
+            "np.cov(X)"
+          ],
+          "correct_index": 2,
+          "feedback": [
+            "Z @ Z.T has shape (500, 500) — patient-to-patient, not 6x6 biomarker-to-biomarker!",
+            "Close on shape (6, 6), but dividing by N=500 instead of N-1=499 misses Bessel's ddof=1 correction!",
+            "Spot on! (6, 500) @ (500, 6) gives exact (6, 6), and dividing by N-1=499 matches np.cov(X, rowvar=False, ddof=1).",
+            "Default np.cov(X) has rowvar=True, returning a (500, 500) matrix instead of (6, 6)!"
+          ]
+        }
+      }
+    ],
+    "api_2026_override": "In Python clinical analytics pipelines, always guard sample size `N >= 2` before `ddof=1`, pass `ddof=1` explicitly to `np.var`/`np.std`, and pass `rowvar=False` to `np.cov(X, rowvar=False, ddof=1)` whenever `X` is shaped `(N_samples, D_features)`."
+  },
+  "stage2_math_gate": {
+    "prompt_latex": "Work both problems on the S Pen pad first: (1) Compute the unbiased sample variance ($s^2$, <code>ddof=1</code>) of Creatinine values $x = [2.0,\\ 4.0,\\ 6.0]$. (2) A sepsis alert triggers on <code>50</code> patients total: <code>TP = 10</code> true septic patients and <code>FP = 40</code> false alarms. Enter the Positive Predictive Value (PPV) as a decimal between 0 and 1.",
+    "numeric_locks": [
+      { "id": "lock_var", "label": "1. Sample Variance s^2 (ddof=1) of [2, 4, 6]", "target": 4.0, "tolerance": 0.01 },
+      { "id": "lock_ppv", "label": "2. Positive Predictive Value (TP=10, FP=40) as decimal", "target": 0.2, "tolerance": 0.005 }
+    ],
+    "locked_derivation_latex": "$$\\bar{x} = 4 \\implies s^2 = \\frac{(2-4)^2 + (4-4)^2 + (6-4)^2}{3 - 1} = \\frac{8}{2} = 4.0 \\qquad \\text{PPV} = \\frac{10}{10 + 40} = 0.20$$"
+  },
+  "stage3_bug_hunt": [
+    {
+      "id": "bug_303_ddof",
+      "clinical_context": "Unbiased Sample Variance & Std for Small Cohort Biomarkers",
+      "buggy_code": "import numpy as np\ndef sample_variance(values):\n    arr = np.asarray(values, dtype=float)\n    return float(np.var(arr))",
+      "buggy_lines": [4],
+      "eipe_prompt": "In plain English, explain the statistical bias introduced on line 4 and why dividing by N instead of N-1 underestimates small-sample variance.",
+      "hidden_assert_code": "assert np.isclose(sample_variance([2.0, 4.0, 6.0]), 4.0)\nassert np.isclose(sample_variance([10.0, 14.0]), 8.0)",
+      "fail_criteria": "Auto-FAIL if learner omits Bessel's correction ddof=1."
+    },
+    {
+      "id": "bug_303_cov",
+      "clinical_context": "Manual Sample Covariance Matrix (Mean-Centering + Shape Parity)",
+      "buggy_code": "import numpy as np\ndef covariance_matrix(X):\n    # X: (N, D) biomarker table\n    N = X.shape[0]\n    return (X.T @ X) / (N - 1)",
+      "buggy_lines": [5],
+      "eipe_prompt": "Explain what crucial step line 5 skips before multiplying X.T @ X, and how omitting it corrupts clinical biomarker covariances.",
+      "hidden_assert_code": "X_t = np.array([[10.0, 20.0], [11.0, 22.0], [12.0, 24.0]])\nC_out = covariance_matrix(X_t)\nassert C_out.shape == (2, 2) and np.allclose(C_out, np.cov(X_t, rowvar=False, ddof=1))",
+      "fail_criteria": "Auto-FAIL if learner forgets X - X.mean(axis=0) centering before (Z.T @ Z) / (N - 1)."
+    }
+  ],
+  "stage4_paradox_lab": {
+    "code": "import numpy as np\nx = np.array([2.0, 4.0, 6.0])\nprint('np.var default:', round(float(np.var(x)), 4))\nX = np.array([[1.0, 2.0], [2.0, 4.0], [3.0, 6.0], [4.0, 8.0]])\nprint('np.cov(X) shape:', np.cov(X).shape)",
+    "prediction_prompt": "Before running, predict BOTH numbers/shapes printed by default np.var(x) on [2, 4, 6] and bare np.cov(X) on shape (4, 2):",
+    "explanation": "NumPy np.var defaults to ddof=0 (returning 8/3 = 2.6667 instead of 4.0), AND np.cov defaults to rowvar=True, treating the 4 patient rows as variables and producing a (4, 4) patient covariance matrix instead of (2, 2) feature matrix!"
+  },
+  "stage5_checklist": [
+    { "id": "c1", "label": "I never confuse Sensitivity P(+|D+) with Clinical Bayes PPV P(D+|+) when prevalence is low." },
+    { "id": "c2", "label": "I pass ddof=1 explicitly to np.var/np.std for unbiased small-sample clinical stats." },
+    { "id": "c3", "label": "I can explain why Pearson r is scale-invariant while raw Covariance changes with lab units." },
+    { "id": "c4", "label": "I mean-center Z = X - X.mean(axis=0) and pass rowvar=False before computing C = (Z.T @ Z)/(N-1)." }
+  ],
+  "pin_candidates": [
+    {
+      "id": "pin_303_bayes",
+      "module": "Module 3.0.3",
+      "title": "Low Prevalence Crushes Bayes PPV (Base-Rate Trap)",
+      "summary": "A 95%-sensitive, 95%-specific test at 1% prevalence yields only 16.1% PPV because false positives from the 99% healthy pool outnumber true positives."
+    },
+    {
+      "id": "pin_303_cov_trap",
+      "module": "Module 3.0.3",
+      "title": "Center Z First & Pass rowvar=False + ddof=1",
+      "summary": "Manual covariance C = (Z.T @ Z)/(N-1) requires subtracting column means Z = X - X.mean(axis=0); np.cov defaults to rowvar=True and np.var defaults to ddof=0."
+    }
+  ]
+}

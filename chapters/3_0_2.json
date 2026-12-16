@@ -1,0 +1,430 @@
+{
+  "module_id": "3.0.2",
+  "title": "Exponentials (e^x / ln x), Derivatives, Gradients & Chain Rule",
+  "track": 3,
+  "runtime_mode": "pyodide",
+  "subtitle": "Topic 3.0 Math Bridge · Arabic Thanawiya التفاضل وقاعدة السلسلة · Nield Ch. 1 & Prince Ch. 7 / App. B",
+  "gate0_cold_recall": [
+    {
+      "id": "cr_302_broadcast",
+      "source": "Module 3.0.1 (NumPy Shapes)",
+      "prompt": "Why does subtracting y_pred (50, 1) - y_true (50,) silently corrupt MSE instead of raising a ValueError?",
+      "rubric": "NumPy aligns shapes right-to-left: (50, 1) and (1, 50) stretch along both size-1 dimensions to create a silent 50x50 pairwise subtraction matrix instead of a length-50 residual vector.",
+      "fail_criteria": "Auto-FAIL if answer only says 'reshape is needed' without explaining right-to-left (N, N) pairwise broadcasting."
+    },
+    {
+      "id": "cr_302_det",
+      "source": "Module 3.0.1 (Linear Algebra)",
+      "prompt": "What does det(A) = 0 mean clinically when a feature matrix contains duplicate or perfectly collinear biomarkers (like Weight_kg and Weight_g)?",
+      "rubric": "Zero determinant means the transformation collapses higher-dimensional space onto a lower-dimensional line/plane, making the matrix singular so its inverse A^-1 does not exist.",
+      "fail_criteria": "Auto-FAIL if learner confuses det(A)=0 with orthogonal eigenvectors or zero weights."
+    }
+  ],
+  "stage1_intuition": {
+    "preflight_videos": [
+      {
+        "title": "3Blue1Brown — The paradox of the derivative",
+        "duration": "~17 min",
+        "why": "Rebuilds instantaneous slope intuition before touching gradients or loss landscapes.",
+        "url": "https://www.youtube.com/watch?v=9vKqVkMQHKk"
+      },
+      {
+        "title": "3Blue1Brown — Visualizing the chain rule & product rule",
+        "duration": "~15 min",
+        "why": "Shows the Chain Rule as nested sensitivity ripples — identical to neural network backpropagation.",
+        "url": "https://www.youtube.com/watch?v=YG15m2VwSjA"
+      }
+    ],
+    "bedside_isomorphism": "Titrating a vasopressor in ICU is calculus in real time: if raising norepinephrine by +0.05 mcg/kg/min lifts MAP steeply (+12 mmHg), the derivative is large; if MAP barely responds or overshoots target, step size (learning rate) must shrink. Backpropagation is literally multiplying sensitivities along the causal chain Weight -> Logit -> Probability -> Loss.",
+    "arabic_glossary": [
+      { "sym": "$e^x,\\ \\ln(x)$", "en": "Natural Exponential & Natural Log (base e ≈ 2.718)", "ar": "الدالة الأسية واللوغاريتم الطبيعي (هـ^س ، لو_هـ س)", "np": "np.exp(x), np.log(x)" },
+      { "sym": "$\\sigma(z)$", "en": "Sigmoid Squashing Probability", "ar": "دالة السيغمويد الاحتمالية", "np": "1.0 / (1.0 + np.exp(-z))" },
+      { "sym": "$\\frac{df}{dx}$", "en": "Ordinary Derivative (slope / rate of change)", "ar": "المشتقة الأولى", "np": "(f(x+h)-f(x-h))/(2*h)" },
+      { "sym": "$\\frac{\\partial L}{\\partial w_j}$", "en": "Partial Derivative (hold other weights fixed)", "ar": "المشتقة الجزئية", "np": "grad_w[j]" },
+      { "sym": "$\\nabla_{\\boldsymbol{w}} L$", "en": "Gradient Vector (steepest UPHILL direction)", "ar": "متجه الانحدار (التدرج)", "np": "np.array([dL_dw1, dL_dw2])" },
+      { "sym": "$\\frac{dL}{dx} = \\frac{dL}{du}\\frac{du}{dx}$", "en": "The Chain Rule", "ar": "قاعدة السلسلة", "np": "grad_x = grad_u * du_dx" }
+    ],
+    "lessons": [
+      {
+        "id": "l302_1",
+        "code": "2.1",
+        "title": "Exponentials (e^x), Natural Logs (ln x) & Clinical Log-Odds",
+        "est_minutes": 6,
+        "narrative_blocks": [
+          {
+            "heading": "Why Machine Learning Lives in Base e ≈ 2.718 (Never Base 10!)",
+            "paragraphs": [
+              "In Thanawiya chemistry or physics you often saw $\\log_{10}(x)$. In Machine Learning and biostatistics, <code>log(x)</code> <strong>almost ALWAYS means the natural logarithm</strong> <span class=\"ar-chip\">لو_هـ س</span> ($\\ln(x)$, base $e \\approx 2.71828$), written <code>np.log(x)</code> in Python!",
+              "Why is Euler's number $e$ so special? First, $e^x$ <span class=\"ar-chip\">هـ^س</span> is the <strong>only function in mathematics whose slope equals itself</strong>: $\\frac{d}{dx}(e^x) = e^x$. Second, $e^x$ and $\\ln(x)$ are exact <strong>undo buttons</strong> for each other: $\\ln(e^x) = x$ and $e^{\\ln(p)} = p$ (for $p > 0$).",
+              "Even more importantly in clinical prediction, $\\ln$ converts dangerous multiplications of tiny numbers into safe additions:<br>$$\\ln(p_1 \\cdot p_2 \\cdot \\dots \\cdot p_{1000}) = \\ln(p_1) + \\ln(p_2) + \\dots + \\ln(p_{1000})$$<br>If 1,000 patients each have predicted probability $0.5$, multiplying $0.5^{1000}$ hits floating-point zero (<code>0.0</code> — total underflow!). Summing $\\ln(0.5) \\approx -0.693$ stays around $-693$, completely accurate!"
+            ],
+            "anatomy_strips": [
+              { "sym": "$\\ln(p)$ for $p \\in (0,1)$", "desc": "Always negative! Approaches 0 at p=1, -inf at p->0.", "ar": "سالب بين صفر وواحد", "np": "np.log(np.clip(p, 1e-15, 1))", "tone": "rose" },
+              { "sym": "$-\\ln(p)$", "desc": "Flipped positive penalty! Zero when p=1, infinite penalty at p=0.", "ar": "خسارة الاحتمال", "np": "-np.log(p)", "tone": "amber" },
+              { "sym": "$\\text{Odds} = \\frac{p}{1-p}$", "desc": "Ratio of event probability to non-event probability.", "ar": "نسبة الأرجحية", "np": "p / (1.0 - p)", "tone": "cyan" },
+              { "sym": "$z = \\ln\\left(\\frac{p}{1-p}\\right)$", "desc": "Log-Odds (Logit): spans (-inf, +inf) linearly!", "ar": "لوغاريتم الأرجحية", "np": "np.log(p / (1.0 - p))", "tone": "emerald" }
+            ],
+            "worked_examples": [
+              {
+                "title": "Worked Example: Clinical Probability <-> Odds <-> Log-Odds (Logit)",
+                "prompt": "A patient has predicted ICU mortality risk $p = 0.80$ (80%). Convert probability into Odds and Log-Odds $z$.",
+                "steps": [
+                  "<strong>Step 1 — Odds:</strong> $\\text{Odds} = \\frac{p}{1 - p} = \\frac{0.80}{0.20} = \\mathbf{4.0}$ (4 times more likely to die than survive — 4:1 odds).",
+                  "<strong>Step 2 — Log-Odds (Logit):</strong> $z = \\ln(4.0) \\approx \\mathbf{+1.386}$. Notice symmetric beauty: if $p = 0.20$, Odds $= 0.25 = 1/4$, so $z = \\ln(1/4) = \\mathbf{-1.386}$. Exactly $p = 0.50$ gives Odds $= 1$, so $z = \\ln(1) = \\mathbf{0}$!",
+                  "<strong>Step 3 — Danger Zone Check:</strong> What happens if an algorithm plugs $p = 0.0$ directly into <code>np.log(p)</code>? $\\ln(0) = -\\infty$, and <code>0 * (-inf) = NaN</code> — poisoning every gradient downstream!"
+                ]
+              }
+            ]
+          }
+        ],
+        "annotated_code": {
+          "title": "Line-by-Line NumPy: Safe Natural Log Clipping vs NaN/Inf Crash",
+          "rows": [
+            { "code": "probs = np.array([0.0, 0.2, 0.8, 1.0])", "note": "Clinical risk probabilities including hard 0.0 and 1.0 boundaries." },
+            { "code": "raw_log = np.log(probs)", "note": "UNSAFE: returns [-inf, -1.609, -0.223, 0.0] and triggers RuntimeWarning!" },
+            { "code": "eps = 1e-15", "note": "Tiny machine epsilon keeping values inside open interval (0, 1)." },
+            { "code": "safe_p = np.clip(probs, eps, 1.0 - eps)", "note": "Clamps hard 0 -> 1e-15 and hard 1 -> 0.999999999999999." },
+            { "code": "safe_log = np.log(safe_p)", "note": "Finite everywhere (~ -34.54 at the clipped floor) — zero NaN propagation!" }
+          ]
+        },
+        "runnable_demo": {
+          "title": "See Underflow 0.5^1500 & 0 * (-inf) = NaN Live",
+          "code": "import numpy as np\n# 1. Probability underflow vs log-sum\nunderflow = np.prod(np.full(1500, 0.5))\nlog_sum = np.sum(np.log(np.full(1500, 0.5)))\nprint('0.5**1500 directly:', underflow, '| sum(log(0.5)):', round(float(log_sum), 2))\n\n# 2. The silent 0 * log(0) = NaN bomb in cross-entropy\np = np.array([0.0, 0.9])\ny = np.array([0.0, 1.0])  # exact right prediction on patient 0!\nprint('0.0 * np.log(0.0) in NumPy:', y[0] * np.log(p[0]))\np_clip = np.clip(p, 1e-15, 1.0 - 1e-15)\nprint('Clipped y * np.log(p_clip):', y * np.log(p_clip))",
+          "takeaway": "Even when the model predicts p=0.0 on true y=0.0 (zero mistake!), NumPy evaluates 0.0 * (-inf) as NaN unless clipped or solved in logit space."
+        },
+        "confused_drawer": {
+          "ar_cue": "الدالة الأسية (هـ^س) واللوغاريتم الطبيعي (لو_هـ س): اللوغاريتم يحول الضرب إلى جمع ويهبط إلى سالب ما لا نهاية عند الصفر",
+          "layer1": "Think of probabilities as squeezing into a tight hallway between <code>0</code> and <code>1</code>. Odds open the hallway from <code>0</code> to <code>+inf</code>, and taking <code>ln(Odds)</code> stretches the whole range smoothly across <code>(-inf, +inf)</code> so linear dot products $z = w^\\top x + b$ can sit on any scale without breaking rules!",
+          "layer2": "Why does <code>0 * (-inf)</code> equal <code>NaN</code> instead of <code>0</code>? In IEEE-754 computer hardware, multiplying zero by infinity is mathematically indeterminate (anything times zero vs huge infinity), so the CPU outputs <code>NaN</code> as an emergency flag.",
+          "layer3": "Formally, $\\ln: (0, \\infty) \\to \\mathbb{R}$ has $\\lim_{p \\to 0^+} \\ln(p) = -\\infty$, $\\ln(1) = 0$, and $\\frac{d}{dp}\\ln(p) = 1/p$. Any product of likelihoods $\\prod_i L_i$ is maximized at the exact same parameters as its log-sum $\\sum_i \\ln(L_i)$ because $\\ln$ is strictly increasing."
+        },
+        "micro_check": {
+          "prompt": "If a septic patient has true label $y = 1$, and your model outputs probability $\\hat{p} = 0.01$ (confident wrong reassurance!), what happens to the loss $-\\ln(\\hat{p})$ compared to predicting $\\hat{p} = 0.90$?",
+          "options": [
+            "Loss is smaller at p=0.01 (-4.6) than at p=0.90 (-0.1)",
+            "Loss becomes +4.61 (over 40× larger penalty than +0.105 at p=0.90!)",
+            "Loss becomes negative because ln(0.01) is negative",
+            "Loss stays between 0 and 1 just like probabilities"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Watch the minus sign in -ln(p)! Since ln(0.01) ≈ -4.605, -ln(0.01) = +4.605!",
+            "Spot on! -ln(0.01) ≈ +4.605 whereas -ln(0.90) ≈ +0.105 — Log-Loss punishes confident wrong reassurance exponentially harder!",
+            "That minus sign out front flips negative ln(p) into positive penalty >= 0.",
+            "Unlike squared error on probabilities (0 to 1), -ln(p) explodes toward +infinity as p -> 0."
+          ]
+        }
+      },
+      {
+        "id": "l302_2",
+        "code": "2.2",
+        "title": "Sigmoid Squashing, Binary Cross-Entropy & Overflow Safety",
+        "est_minutes": 6,
+        "narrative_blocks": [
+          {
+            "heading": "Turning Any Raw Linear Score z into a Valid Probability (0, 1)",
+            "paragraphs": [
+              "A linear dot product $z = \\boldsymbol{w}^\\top \\boldsymbol{x} + b$ can output $-14.2$, $0$, or $+800$. You cannot tell a physician a patient's mortality probability is <code>+800%</code> or <code>-42%</code>! We need a smooth S-curve that maps ANY real number $z \\in (-\\infty, +\\infty)$ into a strict probability $\\hat{p} \\in (0, 1)$.",
+              "Invert the Log-Odds formula $z = \\ln\\left(\\frac{p}{1-p}\\right)$ and out pops the <strong>Sigmoid (Logistic) Function</strong>:<br>$$\\sigma(z) = \\frac{1}{1 + e^{-z}} = \\frac{e^z}{1 + e^z}$$",
+              "<strong>Check three anchor landmarks mentally:</strong><br>• At $z = 0$: $\\sigma(0) = \\frac{1}{1 + e^0} = \\frac{1}{2} = \\mathbf{0.50}$ (50/50 uncertainty).<br>• As $z \\to +\\infty$ (say $z = +4$): $e^{-4} \\approx 0.018$, so $\\sigma(+4) \\approx \\mathbf{0.982}$.<br>• As $z \\to -\\infty$ (say $z = -4$): $e^{+4} \\approx 54.6$, so $\\sigma(-4) = 1/55.6 \\approx \\mathbf{0.018}$."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Float64 Overflow Trap: exp(z) Explodes Past z = 709.78",
+              "text": "Naive code <code>1 / (1 + np.exp(-z))</code> runs fine for $z = +800$ (<code>exp(-800) = 0.0</code>, giving <code>1.0</code>), BUT for extreme negative logit <code>z = -800</code>, <code>-z = +800</code> makes <code>np.exp(+800) = +inf</code> and emits an overflow warning! Piecewise evaluation switches to <code>exp(z) / (1 + exp(z))</code> whenever <code>z < 0</code> so the exponent is ALWAYS negative or zero."
+            },
+            "worked_examples": [
+              {
+                "title": "Worked Example: Computing Logistic Risk & BCE Loss for 1 Patient",
+                "prompt": "A septic patient ($y = 1$) receives linear score $z = 2.0$. Compute $\\hat{p} = \\sigma(2.0)$ and Binary Cross-Entropy loss $L = -[y\\ln(\\hat{p}) + (1-y)\\ln(1-\\hat{p})]$.",
+                "steps": [
+                  "<strong>Step 1 — Sigmoid:</strong> Using $e^{-2} \\approx 0.1353$, $\\hat{p} = \\frac{1}{1 + 0.1353} = \\frac{1}{1.1353} \\approx \\mathbf{0.8808}$ (88.1% risk).",
+                  "<strong>Step 2 — BCE Loss ($y=1$ cancels second term):</strong> $L = -\\ln(0.8808) \\approx \\mathbf{0.127}$ (small loss because prediction aligns strongly with true sepsis $y=1$)."
+                ]
+              }
+            ]
+          }
+        ],
+        "inline_canvas": {
+          "type": "calculus_descent_and_sigmoid",
+          "initialTab": "sigmoid"
+        },
+        "annotated_code": {
+          "title": "Line-by-Line Piecewise Numerically Stable Sigmoid",
+          "rows": [
+            { "code": "def stable_sigmoid(z: np.ndarray) -> np.ndarray:", "note": "Handles scalar or array logits cleanly across (-1e6, +1e6)." },
+            { "code": "    z = np.asarray(z, dtype=float)", "note": "Ensures NumPy float operations." },
+            { "code": "    pos = z >= 0", "note": "Boolean mask separating non-negative from negative logits." },
+            { "code": "    out = np.empty_like(z)", "note": "Pre-allocates matching output shape." },
+            { "code": "    out[pos] = 1.0 / (1.0 + np.exp(-z[pos]))", "note": "When z >= 0, -z <= 0 so exp(-z) sits safely in (0, 1]!" },
+            { "code": "    ez = np.exp(z[~pos])", "note": "When z < 0, exp(z) also sits safely in (0, 1) — ZERO overflow!" },
+            { "code": "    out[~pos] = ez / (1.0 + ez)", "note": "Algebraically identical formula without positive exponent overflow." }
+          ]
+        },
+        "runnable_demo": {
+          "title": "Test Naive vs Stable Sigmoid at z = [-800, 0, +800]",
+          "code": "import numpy as np\nz = np.array([-800.0, -2.0, 0.0, 2.0, 800.0])\nprint('Naive sigmoid:', 1.0 / (1.0 + np.exp(-z)))\n\nout = np.where(z >= 0, 1.0 / (1.0 + np.exp(-np.clip(z, 0, None))), np.exp(np.clip(z, None, 0)) / (1.0 + np.exp(np.clip(z, None, 0))))\nprint('Stable sigmoid:', np.round(out, 4))",
+          "takeaway": "Drag z in the Sigmoid canvas above and run this script: stable evaluation returns [0.0, 0.1192, 0.5, 0.8808, 1.0] cleanly with zero overflow warnings!"
+        },
+        "confused_drawer": {
+          "ar_cue": "دالة السيغمويد تضغط أي رقم حقيقي من (-∞، +∞) إلى احتمال محصور داخل (0، 1)",
+          "layer1": "Imagine a clinical dimmer switch centered at $z = 0$ (50% risk). Pushing $z$ positive boosts probability toward 100%, pushing $z$ negative dims it toward 0%, and the smooth S-curve gently slows down near both ends so you can still differentiate it everywhere!",
+          "layer2": "Why are $\\frac{1}{1+e^{-z}}$ and $\\frac{e^z}{1+e^z}$ the exact same number? Multiply numerator and denominator of $\\frac{1}{1+e^{-z}}$ by $e^z$: top becomes $e^z$, bottom becomes $e^z + e^z e^{-z} = e^z + 1$!",
+          "layer3": "Notice a miracle property we prove in Lesson 2.5: the derivative of $\\sigma(z)$ simplifies cleanly to $\\sigma'(z) = \\sigma(z)(1 - \\sigma(z))$ — maximal slope `0.25` right at $z=0$, flattening to `0` at extreme tails!"
+        },
+        "micro_check": {
+          "prompt": "Using the canvas slider and formula above, at what logit $z$ does $\\sigma(z)$ have its STEEPEST slope (highest sensitivity to weight updates)?",
+          "options": [
+            "At z = +8.0 (near probability 1.0), slope = 1.0",
+            "At z = 0.0 (probability 0.50), maximum slope = 0.25",
+            "At z = -8.0 (near probability 0.0), slope = -0.25",
+            "The sigmoid slope is constant at 0.5 everywhere"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Near z = +8, p ≈ 0.9997 so p(1-p) ≈ 0.0003 — the sigmoid tail is almost completely flat!",
+            "Correct! p(1-p) peaks at p=0.5 (z=0), giving maximum slope 0.5 * 0.5 = 0.25.",
+            "Sigmoid is strictly increasing everywhere, so its slope is never negative — and near -8 it flattens to ~0.",
+            "Only a straight line has constant slope; the S-curve bends steepest at the center z=0."
+          ]
+        }
+      },
+      {
+        "id": "l302_3",
+        "code": "2.3",
+        "title": "Derivatives (المشتقة) as Sensitivity & Centered Finite Differences",
+        "est_minutes": 6,
+        "narrative_blocks": [
+          {
+            "heading": "What a Derivative Actually Tells You at the Bedside",
+            "paragraphs": [
+              "Forget memorizing sterile tables for a moment. What IS the derivative <span class=\"ar-chip\">المشتقة</span> $f'(w) = \\frac{df}{dw}$ physically? It is a <strong>nudge-sensitivity ratio</strong>: <em>if I nudge weight $w$ up by a tiny step $h$, how much does loss $L$ change per unit nudge?</em><br>$$f'(w) = \\lim_{h \\to 0} \\frac{f(w + h) - f(w)}{h}$$",
+              "Three rules cover 95% of Track 03:<br>1) <strong>Power Rule:</strong> $\\frac{d}{dw}(w^n) = n w^{n-1}$ (so $\\frac{d}{dw}(w^2) = 2w$, constants vanish to $0$).<br>2) <strong>Natural Exponential:</strong> $\\frac{d}{dw}(e^w) = e^w$.<br>3) <strong>Natural Log:</strong> $\\frac{d}{dw}(\\ln w) = \\frac{1}{w}$.",
+              "Why do we love derivatives in ML training? At the bottom of any smooth U-shaped error valley, the tangent line becomes completely flat — <strong>minimum loss occurs where $f'(w^*) = 0$!</strong>"
+            ],
+            "callout": {
+              "tone": "bedside",
+              "title": "Your Secret Bug-Catcher: Centered Finite Difference Check",
+              "text": "When coding your own backpropagation or custom loss gradient, how do you PROVE your calculus formula has no bug? Compare your analytic derivative against a <strong>centered difference</strong> $\\frac{f(w+h) - f(w-h)}{2h}$ with $h = 10^{-5}$. Centered differences average both left and right secants, achieving $O(h^2)$ accuracy (~10 digits!) instead of $O(h)$ one-sided error."
+            },
+            "worked_examples": [
+              {
+                "title": "Worked Example: Analytic Derivative vs Centered Difference on Squared Error",
+                "prompt": "Given loss $L(w) = (w - 3)^2 = w^2 - 6w + 9$, evaluate $L'(w)$ at $w = 1.0$ analytically AND numerically ($h = 0.001$).",
+                "steps": [
+                  "<strong>1. Analytic Derivative:</strong> Differentiate term-by-term: $L'(w) = 2w - 6 = 2(w - 3)$. Plug in $w = 1.0$: $L'(1.0) = 2(1 - 3) = \\mathbf{-4.0}$ (negative slope = moving right goes DOWNHILL toward minimum $w^* = 3$!).",
+                  "<strong>2. Centered Finite Difference ($h = 0.001$):</strong><br>$L(1.001) = (-1.999)^2 = 3.996001$.<br>$L(0.999) = (-2.001)^2 = 4.004001$.<br>$\\frac{L(1.001) - L(0.999)}{2(0.001)} = \\frac{3.996001 - 4.004001}{0.002} = \\frac{-0.008}{0.002} = \\mathbf{-4.0000}$ — exact match!"
+                ]
+              }
+            ]
+          }
+        ],
+        "runnable_demo": {
+          "title": "Verify Analytical vs Centered Finite-Difference Gradient Check",
+          "code": "import numpy as np\ndef L(w): return (w - 3.0) ** 2 + np.exp(0.2 * w)\ndef dL_analytic(w): return 2.0 * (w - 3.0) + 0.2 * np.exp(0.2 * w)\ndef dL_centered(w, h=1e-5): return (L(w + h) - L(w - h)) / (2.0 * h)\n\nfor w in [-1.0, 1.0, 3.0]:\n    a, c = dL_analytic(w), dL_centered(w)\n    print(f'w={w:4.1f} | analytic={a:8.5f} | centered={c:8.5f} | err={abs(a-c):.2e}')",
+          "takeaway": "Centered finite differences match analytic calculus to ~1e-10! You will use this exact trick in Module 3.1.2 to verify your Autograd engine."
+        },
+        "confused_drawer": {
+          "ar_cue": "المشتقة الأولى تمثل ميل المماس ومعدل التغير اللحظي، وتساوي صفراً عند القيم الصغرى للخسارة",
+          "layer1": "Imagine standing blindfolded on a foggy hillside (the loss curve). Stretching your foot out 1 centimeter right and feeling whether the ground goes up (+slope) or down (-slope) IS the derivative! Negative slope means walking RIGHT goes downhill.",
+          "layer2": "Why does $(w+h)-(w-h)$ divided by $2h$ beat $(w+h)-w$ divided by $h$? On curved parabolas, one-sided forward steps lean slightly high on the right side; symmetric left-and-right steps cancel out curvature error completely.",
+          "layer3": "When performing finite-difference checks in PyTorch/NumPy, always use <code>float64</code> (double precision) and $h \\approx 10^{-5}$; using huge $h=0.1$ suffers truncation error while tiny $h=10^{-14}$ suffers catastrophic subtraction cancellation."
+        },
+        "micro_check": {
+          "prompt": "Suppose you compute $L'(w) = +6.0$ at current weight $w = 4.0$ (where $L(w)$ is smooth and convex). Which direction lowers the loss $L$?",
+          "options": [
+            "Increase w (move right), because slope is positive",
+            "Decrease w (move left, opposite the positive gradient), because positive slope means going right goes uphill",
+            "Multiply w by 6.0",
+            "Loss is already at its minimum because +6.0 > 0"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Careful! A positive slope +6.0 means moving RIGHT raises loss uphill (+6 per unit step)!",
+            "Exactly! Gradient points UPHILL (+6.0 -> right goes up), so to minimize loss we ALWAYS step in the NEGATIVE gradient direction (left).",
+            "Slope tells direction/steepness, not a multiplier on w.",
+            "Minimum loss occurs when slope L'(w) = 0, not > 0."
+          ]
+        }
+      },
+      {
+        "id": "l302_4",
+        "code": "2.4",
+        "title": "Partial Derivatives, Gradient Vectors & Gradient Descent Sign Traps",
+        "est_minutes": 6,
+        "narrative_blocks": [
+          {
+            "heading": "Moving From 1 Weight to 1,000,000 Weights: Partial Derivatives",
+            "paragraphs": [
+              "Real clinical risk models depend on multiple weights at once: $L(w_1, w_2) = (w_1 x_1 + w_2 x_2 - y)^2$. How do we find the slope for $w_1$ separately from $w_2$?",
+              "With a <strong>Partial Derivative</strong> <span class=\"ar-chip\">المشتقة الجزئية</span> written with curly $\\partial$: $\\frac{\\partial L}{\\partial w_1}$. The rule takes zero new tricks: <strong>differentiate with respect to $w_1$ while pretending every other variable ($w_2, x_1, x_2, y$) is frozen like a constant number!</strong>",
+              "Packing all partial derivatives into one array creates the <strong>Gradient Vector</strong> <span class=\"ar-chip\">متجه الانحدار</span>:<br>$$\\nabla_{\\boldsymbol{w}} L = \\begin{bmatrix} \\frac{\\partial L}{\\partial w_1} \\\\ \\frac{\\partial L}{\\partial w_2} \\end{bmatrix}$$<br>Geometrically, $\\nabla L$ ALWAYS points in the direction of <strong>steepest ASCENT (uphill)</strong>! Therefore, every single optimizer in ML updates parameters using <strong>Gradient DESCENT</strong> — subtracting the gradient scaled by learning rate $\\eta > 0$:<br>$$\\boldsymbol{w}_{t+1} = \\boldsymbol{w}_t - \\eta \\nabla_{\\boldsymbol{w}} L(\\boldsymbol{w}_t)$$"
+            ],
+            "callout": {
+              "tone": "danger",
+              "title": "Two Deadly Optimizer Bugs: Sign Flip & Too-Large Learning Rate",
+              "text": "<strong>1. Gradient Ascent Bug:</strong> Writing <code>w += lr * grad</code> maximizes error instead of minimizing it — loss explodes to infinity!<br><strong>2. Overshoot Divergence:</strong> Even with the right minus sign, setting learning rate $\\eta$ too large vaults straight across the valley onto higher walls (see $\\eta > 1.0$ in the canvas below!)."
+            },
+            "worked_examples": [
+              {
+                "title": "Worked Example: Two-Variable Partial Derivatives & 1 Descent Step",
+                "prompt": "Minimize $L(w_1, w_2) = (w_1 - 2)^2 + 3(w_2 + 1)^2$ starting at $\\boldsymbol{w}_0 = [0.0,\\ 1.0]$ with $\\eta = 0.1$.",
+                "steps": [
+                  "<strong>Step 1 — Partial w.r.t. $w_1$ (treat $w_2$ as frozen constant):</strong> The $3(w_2+1)^2$ term vanishes! $\\frac{\\partial L}{\\partial w_1} = 2(w_1 - 2)$. At $w_1 = 0$: $2(0 - 2) = \\mathbf{-4.0}$.",
+                  "<strong>Step 2 — Partial w.r.t. $w_2$ (treat $w_1$ as frozen constant):</strong> $\\frac{\\partial L}{\\partial w_2} = 6(w_2 + 1)$. At $w_2 = 1$: $6(1 + 1) = \\mathbf{+12.0}$. Gradient $\\nabla L = [-4.0,\\ +12.0]^\\top$.",
+                  "<strong>Step 3 — Gradient Descent Update ($\\boldsymbol{w}_1 = \\boldsymbol{w}_0 - 0.1 \\nabla L$):</strong><br>$w_{1,\\text{new}} = 0.0 - 0.1(-4.0) = \\mathbf{+0.4}$ (moved closer to $2$!).<br>$w_{2,\\text{new}} = 1.0 - 0.1(+12.0) = \\mathbf{-0.2}$ (moved closer to $-1$!)."
+                ]
+              }
+            ]
+          }
+        ],
+        "inline_canvas": {
+          "type": "calculus_descent_and_sigmoid",
+          "initialTab": "descent"
+        },
+        "inline_twin_trace": {
+          "leaked_label": "BUGGY: + Gradient Ascent (Loss Explodes!)",
+          "true_label": "SAFE: - Gradient Descent + Shape Check",
+          "leaked_code": "# Silent AI Bug — minimizes NOTHING!\nfor step in range(20):\n    grad = 2.0 * (w - target_w)\n    w = w + lr * grad   # WRONG SIGN: climbs UPHILL away from minimum!",
+          "true_code": "# Correct Steepest Descent Loop\nfor step in range(20):\n    grad = 2.0 * (w - target_w)\n    w = w - lr * grad   # steps DOWNHILL opposite uphill gradient"
+        },
+        "runnable_demo": {
+          "title": "Compare lr=0.25 vs lr=1.05 & Sign Flip Live",
+          "code": "import numpy as np\ndef run_gd(lr, sign=-1.0):\n    w = -2.5\n    for step in range(6):\n        grad = 2.0 * (w - 1.5)\n        w = w + sign * lr * grad\n    return round(w, 3), round((w - 1.5)**2 + 0.5, 3)\n\nprint('Safe (lr=0.25, -grad): w, L =', run_gd(0.25, -1.0))\nprint('Overshoot (lr=1.05, -grad): w, L =', run_gd(1.05, -1.0))\nprint('WRONG SIGN (+grad): w, L =', run_gd(0.25, +1.0))",
+          "takeaway": "Only negative gradient with stable lr shrinks loss toward 0.5; both wrong sign AND oversized lr > 1.0 blow loss upward!"
+        },
+        "confused_drawer": {
+          "ar_cue": "المشتقة الجزئية تعامل بقية المتغيرات كثوابت، والتحديث يكون بالطرح (w - lr * grad) وليس بالجمع",
+          "layer1": "Imagine tuning two knobs on an ICU ventilator: PEEP ($w_1$) and FiO2 ($w_2$). To measure the effect of PEEP alone, you freeze FiO2 completely and wiggle only PEEP — that's a partial derivative! Together, both sensitivities tell you how to nudge both knobs down toward target.",
+          "layer2": "Why did `lr = 1.05` blow up on $L(w)=(w-1.5)^2$? Notice $L'(w) = 2(w - 1.5)$. Starting at $w = -2.5$ (distance 4 left of minimum), slope is $-8$. With $\\eta = 1.05$, update subtracts $1.05(-8) = +8.4$, landing at $+5.9$ — now distance $4.4$ on the OTHER side! Each bounce grows wider!",
+          "layer3": "For a $C^2$ convex quadratic with curvature $H = L''(w)$, gradient descent converges strictly when $0 < \\eta < 2 / H$. Here $H = 2$, so exact stability limit is $\\eta < 1.0$!"
+        },
+        "micro_check": {
+          "prompt": "You are minimizing loss $L(w) = (w - 3)^2$ starting at $w_0 = 1.0$ with learning rate $\\eta = 0.25$. Remember $L'(1.0) = -4.0$. What is $w_1$ after ONE correct gradient descent step?",
+          "options": [
+            "w_1 = 0.0 (walked away from w*=3)",
+            "w_1 = 2.0 (stepped halfway toward minimum w*=3)",
+            "w_1 = 5.0 (overshot w*=3)",
+            "w_1 = -3.0"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "You added lr * grad instead of subtracting: 1.0 + 0.25(-4.0) = 0.0 goes the WRONG way!",
+            "Spot on! w_1 = 1.0 - 0.25 * (-4.0) = 1.0 + 1.0 = 2.0, cutting error from 4.0 down to 1.0!",
+            "Check arithmetic: 0.25 * 4.0 = 1.0, so 1.0 + 1.0 = 2.0, not 5.0.",
+            "Remember -(-4.0) becomes +4.0, so the step adds +1.0 to 1.0 -> 2.0."
+          ]
+        }
+      },
+      {
+        "id": "l302_5",
+        "code": "2.5",
+        "title": "The Chain Rule (قاعدة السلسلة) & Hand-Worked 3-Node Backprop",
+        "est_minutes": 7,
+        "narrative_blocks": [
+          {
+            "heading": "Why Neural Networks Are Just Repeated Chain Rule Multiplications",
+            "paragraphs": [
+              "In clinical models, weight $w$ rarely touches the loss $L$ directly. Instead, $w$ drives a chain of steps:<br><code>w &rarr; linear score z = w*x &rarr; probability p = sigma(z) &rarr; loss L = -ln(p)</code> (for a positive patient $y = 1$).",
+              "How does nudging $w$ change $L$ at the far end of the pipeline? The <strong>Chain Rule</strong> <span class=\"ar-chip\">قاعدة السلسلة</span> simply multiplies the local step sensitivities from end to start:<br>$$\\frac{dL}{dw} = \\underbrace{\\frac{dL}{dp}}_{\\text{end step}} \\cdot \\underbrace{\\frac{dp}{dz}}_{\\text{middle step}} \\cdot \\underbrace{\\frac{dz}{dw}}_{\\text{first step}}$$",
+              "Look what happens algebraically for Logistic Regression with $y=1$: $\\frac{dL}{dp} = -\\frac{1}{p}$, and $\\frac{dp}{dz} = p(1-p)$. Multiply them: $-\\frac{1}{p} \\cdot p(1-p) = -(1 - p) = \\mathbf{p - 1}$! In general for ANY binary label $y \\in \\{0, 1\\}$, that terrifying log-sigmoid chain collapses cleanly to <strong>error times input: $\\frac{\\partial L}{\\partial w} = (\\hat{p} - y) x$!</strong>"
+            ],
+            "tiny_steppers": [
+              {
+                "id": "ts_302_chain",
+                "title": "Complete Hand-Worked Forward + Backward Pass on 1 Positive Patient",
+                "intro": "Given Lactate x = 2.0, true label y = 1, and initial weight w = 0.5 (zero bias), trace EVERY number forward then backward:",
+                "steps": [
+                  "<strong>Step 1 — Forward Pass (Left to Right):</strong><br>$z = w \\cdot x = (0.5)(2.0) = \\mathbf{1.0}$.<br>$\\hat{p} = \\sigma(1.0) = \\frac{1}{1 + e^{-1}} \\approx \\mathbf{0.7311}$.<br>$L = -\\ln(0.7311) \\approx \\mathbf{0.3133}$.",
+                  "<strong>Step 2 — Backward Local Derivatives (Right to Left):</strong><br>1) $\\frac{dL}{d\\hat{p}} = -\\frac{1}{\\hat{p}} \\approx -\\frac{1}{0.7311} = \\mathbf{-1.3678}$.<br>2) $\\frac{d\\hat{p}}{dz} = \\hat{p}(1 - \\hat{p}) = 0.7311 \\times 0.2689 \\approx \\mathbf{0.1966}$.<br>3) $\\frac{dz}{dw} = x = \\mathbf{2.0}$.",
+                  "<strong>Step 3 — Chain Multiply &amp; Verify Miracle Shortcut:</strong><br>$\\frac{dL}{dz} = (-1.3678)(0.1966) = \\mathbf{-0.2689} = \\hat{p} - 1$ ($0.7311 - 1.0 = -0.2689$)!<br>$\\frac{dL}{dw} = \\frac{dL}{dz} \\cdot \\frac{dz}{dw} = (-0.2689)(2.0) = \\mathbf{-0.5379}$.<br>Update with $\\eta = 0.1$: $w_{\\text{new}} = 0.5 - 0.1(-0.5379) = \\mathbf{0.5538}$ (raises $\\hat{p}$ closer to $1$!)."
+                ]
+              }
+            ]
+          }
+        ],
+        "runnable_demo": {
+          "title": "Verify Chain Rule Backward Pass vs Centered Finite Difference",
+          "code": "import numpy as np\nx, w, y = 2.0, 0.5, 1.0\ndef loss_from_w(w_val):\n    z = w_val * x\n    p = 1.0 / (1.0 + np.exp(-z))\n    return -(y * np.log(p) + (1 - y) * np.log(1 - p))\n\n# Exact chain rule pieces:\nz = w * x\np = 1.0 / (1.0 + np.exp(-z))\ndL_dp = -1.0 / p\ndp_dz = p * (1.0 - p)\ndz_dw = x\ngrad_chain = dL_dp * dp_dz * dz_dw\ngrad_shortcut = (p - y) * x\nh = 1e-6\ngrad_numeric = (loss_from_w(w + h) - loss_from_w(w - h)) / (2 * h)\nprint(f'Chain pieces: {grad_chain:.6f} | Shortcut (p-y)*x: {grad_shortcut:.6f} | Numeric: {grad_numeric:.6f}')",
+          "takeaway": "All three ways (explicit chain rule, simplified (p-y)*x, and centered finite difference) agree to 6+ decimal places! This is exact Reverse-Mode Autograd from Module 3.1.2."
+        },
+        "confused_drawer": {
+          "ar_cue": "قاعدة السلسلة: معدل تغيّر الناتج بالنسبة للمدخل = حاصل ضرب مشتقات الخطوات المتتالية",
+          "layer1": "Suppose 1 USD buys 50 EGP, and 1 gram of coffee costs 2 EGP. If USD rises by 1 dollar, how many grams of coffee do you gain? Multiply the two rates: <code>(50 EGP/USD) / (2 EGP/g)</code>... or cleanly <code>(dg/dEGP) * (dEGP/dUSD)</code>! Chain rule is unit-converting rates across steps.",
+          "layer2": "Why did we write $\\frac{dL}{dz} = \\hat{p} - y$ so simply when $\\ln$ and $\\sigma$ look ugly? Because $\\ln$ undoes $e^z$! When their derivatives multiply, $\\frac{1}{\\hat{p}}$ cancels $\\hat{p}$ right out — which is why Cross-Entropy + Sigmoid are a mathematically matched pair!",
+          "layer3": "Notice what happens if a node in a computational graph feeds TWO downstream branches ($z \\to a$ and $z \\to b$): total $\\frac{\\partial L}{\\partial z} = \\frac{\\partial L}{\\partial a}\\frac{\\partial a}{\\partial z} + \\frac{\\partial L}{\\partial b}\\frac{\\partial b}{\\partial z}$ (multi-variable chain rule = **accumulate with `+=`, never `=`**!)."
+        },
+        "micro_check": {
+          "prompt": "A cardiac model predicts $\\hat{p} = 0.25$ for a patient whose true outcome is $y = 1$ with biomarker $x = 4.0$. Using the logistic regression gradient $\\frac{\\partial L}{\\partial w} = (\\hat{p} - y)x$, what is $\\frac{\\partial L}{\\partial w}$?",
+          "options": [
+            "+3.0",
+            "-3.0 (negative gradient -> descent will increase w to raise p!)",
+            "+1.0",
+            "-0.75"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Check order: (p_hat - y) = (0.25 - 1.0) = -0.75, NOT (1.0 - 0.25)!",
+            "Spot on! (0.25 - 1.0) * 4.0 = -3.0. Subtracting a negative gradient increases weight w, pushing p_hat upward from 0.25 toward 1.0!",
+            "Forgot negative sign and factor x=4.0.",
+            "Forgot to multiply by dz/dw = x = 4.0!"
+          ]
+        }
+      }
+    ],
+    "api_2026_override": "In PyTorch and SciPy/NumPy production losses, never compute `np.log(sigmoid(z))` sequentially on extreme logits — use `torch.nn.functional.binary_cross_entropy_with_logits` or `scipy.special.log_expit(z)` to cancel overflow and `log(0)` together."
+  },
+  "stage2_math_gate": {
+    "prompt_latex": "Work both steps on the S Pen pad first for $L(w) = (w - 3)^2$: (1) Compute the exact slope $L'(w)$ at $w_0 = 1.0$. (2) Perform ONE gradient descent update $w_1 = w_0 - \\eta L'(w_0)$ using learning rate $\\eta = 0.25$.",
+    "numeric_locks": [
+      { "id": "lock_deriv", "label": "1. Slope L'(1.0) for L(w) = (w - 3)^2", "target": -4.0, "tolerance": 0.01 },
+      { "id": "lock_gd_step", "label": "2. Updated Weight w_1 after lr=0.25 step", "target": 2.0, "tolerance": 0.01 }
+    ],
+    "locked_derivation_latex": "$$L'(w) = 2(w - 3) \\implies L'(1.0) = 2(1 - 3) = -4.0 \\\\ w_1 = w_0 - \\eta L'(w_0) = 1.0 - (0.25)(-4.0) = 1.0 + 1.0 = 2.0$$"
+  },
+  "stage3_bug_hunt": [
+    {
+      "id": "bug_302_bce",
+      "clinical_context": "Binary Cross-Entropy log(0) Numerical Guard",
+      "buggy_code": "import numpy as np\ndef binary_cross_entropy(y_true, y_prob):\n    y = np.asarray(y_true, dtype=float)\n    p = np.asarray(y_prob, dtype=float)\n    return float(-np.mean(y * np.log(p) + (1.0 - y) * np.log(1.0 - p)))",
+      "buggy_lines": [5],
+      "eipe_prompt": "In plain English, explain what happens on line 5 when y_true=1 and y_prob=1.0 (or y=0, p=0.0) and how clipping fixes it.",
+      "hidden_assert_code": "y_t = np.array([1, 0, 1])\np_t = np.array([1.0, 0.0, 0.8])\nval = binary_cross_entropy(y_t, p_t)\nassert np.isfinite(val) and np.isclose(val, -np.log(0.8) / 3.0, atol=1e-4)",
+      "fail_criteria": "Auto-FAIL if learner misses 0 * (-inf) = NaN collapse on hard boundary predictions 0.0 or 1.0."
+    },
+    {
+      "id": "bug_302_descent",
+      "clinical_context": "1D Gradient Descent Step Sign & Convergence",
+      "buggy_code": "import numpy as np\ndef minimize_quadratic(w0=0.0, target=3.0, lr=0.2, steps=30):\n    w = float(w0)\n    for _ in range(steps):\n        grad = 2.0 * (w - target)\n        w = w + lr * grad\n    return w",
+      "buggy_lines": [6],
+      "eipe_prompt": "Explain why line 6 drives the weight AWAY from target=3.0 instead of toward the minimum.",
+      "hidden_assert_code": "res = minimize_quadratic(w0=-2.0, target=3.0, lr=0.2, steps=40)\nassert np.isclose(res, 3.0, atol=1e-4)",
+      "fail_criteria": "Auto-FAIL if learner confuses steepest ascent (+grad) with gradient descent (-grad)."
+    }
+  ],
+  "stage4_paradox_lab": {
+    "code": "import numpy as np\nz_extreme = np.array([-800.0, 800.0])\np_naive = 1.0 / (1.0 + np.exp(-z_extreme))\np_safe = np.where(z_extreme >= 0, 1.0 / (1.0 + np.exp(-np.clip(z_extreme, 0, None))), np.exp(np.clip(z_extreme, None, 0)) / (1.0 + np.exp(np.clip(z_extreme, None, 0))))\nprint('naive:', p_naive)\nprint('safe :', p_safe)",
+    "prediction_prompt": "Before running, predict whether naive 1/(1+exp(-z)) throws an overflow warning on z=-800 or z=+800, and what value both arrays print:",
+    "explanation": "At z = -800, -z = +800 exceeds float64 exp limit (~709.78), overflowing exp(-z) to +inf (returning 0.0 with a RuntimeWarning!). Piecewise evaluation keeps every exponent <= 0, avoiding overflow while matching 0.0 and 1.0 cleanly."
+  },
+  "stage5_checklist": [
+    { "id": "c1", "label": "I can convert smoothly between Probability p, Odds p/(1-p), and Log-Odds z = ln(p/(1-p))." },
+    { "id": "c2", "label": "I understand why np.clip(..., 1e-15, 1-1e-15) prevents 0 * log(0) = NaN in BCE." },
+    { "id": "c3", "label": "I can explain partial derivatives, why gradient descent subtracts (-lr * grad), and centered difference checks." },
+    { "id": "c4", "label": "I can trace the Chain Rule (قاعدة السلسلة) step-by-step from w -> z -> sigma(z) -> BCE." }
+  ],
+  "pin_candidates": [
+    {
+      "id": "pin_302_gd",
+      "module": "Module 3.0.2",
+      "title": "Gradient Points Uphill -> Subtract to Descend",
+      "summary": "grad_L points in steepest ASCENT; parameter updates MUST subtract: w = w - lr * grad. Verify custom gradients via centered difference (f(x+h)-f(x-h))/(2h)."
+    },
+    {
+      "id": "pin_302_log_clip",
+      "module": "Module 3.0.2",
+      "title": "Clip Probabilities & Use Logit-Space Losses",
+      "summary": "0.0 * np.log(0.0) evaluates to NaN in IEEE-754 floats; sigmoid(z) overflows exp(-z) for z < -709. Always use piecewise sigmoid or BCEWithLogits."
+    }
+  ]
+}

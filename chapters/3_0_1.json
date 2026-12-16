@@ -9,14 +9,14 @@
       "id": "cr_301_sql",
       "source": "Track 02 (EHR Cohort SQL)",
       "prompt": "In a 30-day hospital readmission query, why must LEAD(admittime) OVER (PARTITION BY subject_id ORDER BY admittime) execute BEFORE filtering out inpatient deaths (hospital_expire_flag = 1)?",
-      "rubric": "Removing terminal stays first stitches an earlier surviving discharge directly onto a later unrelated stay, creating a false readmission link or corrupted follow-up gap.",
+      "rubric": "Removing terminal stays first stitches an earlier surviving discharge directly onto a later unrelated stay (or erases the true terminal link), creating a false readmission interval.",
       "fail_criteria": "Auto-FAIL if answer only mentions syntax without explaining broken stay sequence / false readmission edge."
     },
     {
       "id": "cr_301_bins",
       "source": "Track 02 (Clinical Staging Bins)",
       "prompt": "If you bin KDIGO eGFR stages with pd.cut(..., bins=[0, 60, 90, 200]) using default parameters, which stage captures exact eGFR = 60.0 and why is that clinically wrong?",
-      "rubric": "Default right=True builds right-closed (0, 60], trapping exact 60.0 in Stage 3a instead of Stage 2 [60, 90). Clinical guidelines require right=False.",
+      "rubric": "Default right=True builds right-closed (0, 60], trapping exact 60.0 in Stage 3a instead of Stage 2 [60, 90). Clinical thresholds require right=False.",
       "fail_criteria": "Auto-FAIL if learner confuses right=False with NaN handling."
     }
   ],
@@ -25,58 +25,469 @@
       {
         "title": "3Blue1Brown — Vectors, what even are they?",
         "duration": "~10 min",
-        "why": "Builds spatial intuition for vectors as arrows + lab coordinate lists before equations.",
+        "why": "Builds spatial intuition for vectors as both arrows in space and ordered biomarker lists before equations.",
         "url": "https://www.youtube.com/watch?v=fNk_zzaMoSs"
       },
       {
         "title": "3Blue1Brown — Matrix multiplication as composition",
         "duration": "~10 min",
-        "why": "Shows how a 2×2 matrix rotates and stretches space without memorizing arbitrary rules.",
+        "why": "Shows why a 2×2 matrix transforms grids geometrically instead of memorizing a sterile arithmetic rule.",
         "url": "https://www.youtube.com/watch?v=XkY2DOUCWMU"
       }
     ],
+    "bedside_isomorphism": "An ICU flowsheet lists one patient's vital signs across columns and multiple patients down rows. A single patient's row of labs IS a vector, the whole ICU table IS a matrix X in R^(N x D), and every clinical risk score z = w^T x is literally a dot product checking how strongly that patient aligns with a physiological risk axis.",
     "arabic_glossary": [
-      { "sym": "$\\boldsymbol{x} \\in \\mathbb{R}^D$", "en": "1D Feature Vector ($D$ biomarkers)", "ar": "متجه في فضاء بعده ن", "np": "x = np.array([140.0, 1.8])" },
+      { "sym": "$s \\in \\mathbb{R}$", "en": "Scalar (1 real number, e.g., temperature)", "ar": "كمية قياسية", "np": "lr = 0.01" },
+      { "sym": "$\\boldsymbol{x} \\in \\mathbb{R}^D$", "en": "Feature Vector ($D$ biomarkers)", "ar": "متجه في فضاء بعده ن", "np": "x = np.array([2.4, 1.8])" },
       { "sym": "$X \\in \\mathbb{R}^{N \\times D}$", "en": "Cohort Matrix ($N$ rows $\\times$ $D$ cols)", "ar": "مصفوفة على النظم ص × ع", "np": "X.shape == (N, D)" },
-      { "sym": "$\\|\\boldsymbol{x}\\|_2$", "en": "$L_2$ Euclidean Norm (length)", "ar": "معيار المتجه", "np": "np.linalg.norm(x)" },
+      { "sym": "$\\|\\boldsymbol{x}\\|_2$", "en": "$L_2$ Euclidean Norm (arrow length)", "ar": "معيار المتجه", "np": "np.linalg.norm(x)" },
       { "sym": "$\\boldsymbol{a}^\\top \\boldsymbol{b}$", "en": "Dot / Inner Product", "ar": "الضرب القياسي للمتجهين", "np": "a @ b" },
-      { "sym": "$X^\\top$", "en": "Matrix Transpose", "ar": "مدوّر المصفوفة", "np": "X.T" },
-      { "sym": "$\\det(A), \\ A^{-1}$", "en": "Determinant & Inverse", "ar": "المحددة والمعكوس الضربي", "np": "np.linalg.det(A)" }
+      { "sym": "$X^\\top$", "en": "Matrix Transpose (swap rows & cols)", "ar": "مدوّر المصفوفة", "np": "X.T" },
+      { "sym": "$\\det(A),\\ A^{-1}$", "en": "Determinant & Matrix Inverse", "ar": "المحددة والمعكوس الضربي", "np": "np.linalg.det(A)" }
     ],
-    "bedside_isomorphism": "Every clinical risk score (z = w_1 * Lactate + w_2 * Creatinine = w^T x) is literally a dot product measuring how strongly a patient vector aligns with a physiological risk axis w.",
-    "anatomy_strips": [
-      { "sym": "$X \\in \\mathbb{R}^{N \\times D}$", "desc": "N patient rows by D real lab columns.", "ar": "مصفوفة البيانات", "np": "X.shape == (N, D)", "tone": "cyan" },
-      { "sym": "$\\boldsymbol{x}_i$", "desc": "Row vector i (one encounter across D labs).", "ar": "صف المريض i", "np": "X[i, :]  # (D,)", "tone": "emerald" },
-      { "sym": "$\\boldsymbol{a}^\\top \\boldsymbol{b} = \\sum a_j b_j$", "desc": "Multiply matching coords and sum.", "ar": "الضرب القياسي", "np": "float(a @ b)", "tone": "amber" },
-      { "sym": "$\\cos\\theta = \\frac{\\boldsymbol{a}\\cdot\\boldsymbol{b}}{\\|\\boldsymbol{a}\\|_2\\|\\boldsymbol{b}\\|_2}$", "desc": "Direction similarity (+1 same, 0 orthogonal).", "ar": "جيب تمام الزاوية", "np": "(a@b)/(norm(a)*norm(b))", "tone": "rose" }
-    ],
-    "tiny_steppers": [
+    "lessons": [
       {
-        "id": "ts_301_matrix",
-        "title": "Tiny-Numbers Stepper: Score 3 ICU Patients With Matrix Multiplication X @ w",
-        "intro": "Given 3 patients with [Lactate, Creatinine] in X (3×2) and clinical weight vector w = [0.5, 2.0]^T (2×1), compute every output entry by hand before touching Python:",
-        "steps": [
-          "<strong>Step 1 — Check Inner Dimensions:</strong> $X$ is $(3 \\times 2)$ and $w$ is $(2 \\times 1)$. The inner dimensions touch ($2 = 2$), leaving outer shape $(3 \\times 1)$ — one score per patient.",
-          "<strong>Step 2 — Row 1 &amp; Row 2 Dot Products:</strong><br>Patient 1 $[2.0,\\ 1.0]$: $(2.0)(0.5) + (1.0)(2.0) = 1.0 + 2.0 = \\mathbf{3.0}$.<br>Patient 2 $[1.0,\\ 4.0]$: $(1.0)(0.5) + (4.0)(2.0) = 0.5 + 8.0 = \\mathbf{8.5}$.",
-          "<strong>Step 3 — Row 3 &amp; Transpose Rule:</strong><br>Patient 3 $[3.0,\\ 0.0]$: $(3.0)(0.5) + (0)(2.0) = \\mathbf{1.5} \\implies [3.0,\\ 8.5,\\ 1.5]^\\top$. If weights were stored as row $(1, 2)$, multiply <code>X @ w.T</code>!"
-        ]
+        "id": "l301_1",
+        "code": "1.1",
+        "title": "From Ward Flowsheets to Scalars, Vectors & Matrix Shapes",
+        "est_minutes": 6,
+        "narrative_blocks": [
+          {
+            "heading": "Why Machine Learning Renames Your ICU Spreadsheet",
+            "paragraphs": [
+              "If it has been 18 months since your Thanawiya Azharia math classes — and all your formulas were in Arabic — start from one reassuring truth: <strong>you already read matrices every time you open an EHR ward chart or SQL cohort table.</strong> Machine learning simply gives compact English symbols to three shapes you already know.",
+              "First, a <strong>scalar</strong> <span class=\"ar-chip\">كمية قياسية</span> is a single bare number without direction or axes — like one patient's serum creatinine <code>1.8 mg/dL</code> or a learning rate <code>0.01</code>. In NumPy, a scalar or 0-D number has zero axes (<code>.ndim == 0</code>).",
+              "Second, a <strong>feature vector</strong> <span class=\"ar-chip\">متجه</span> is an ordered list of $D$ numbers describing <em>one encounter</em>. Suppose we measure <code>[Lactate, Creatinine, Heart Rate]</code> for Patient 1 and record <code>[2.4, 1.8, 118]</code>. We write $\\boldsymbol{x}_1 \\in \\mathbb{R}^3$, read aloud as: <em>'vector x-one lives in 3-dimensional real space'</em>. Order is sacred: swapping position 0 and position 1 swaps Lactate for Creatinine and breaks the physiology completely.",
+              "Third, when we stack $N$ patients on top of each other, we build a <strong>cohort matrix</strong> <span class=\"ar-chip\">مصفوفة على النظم ص × ع</span> denoted $X \\in \\mathbb{R}^{N \\times D}$. Notice the golden ML convention: <strong>rows ($N$) ALWAYS come first (patients/samples), columns ($D$) ALWAYS come second (biomarkers/features)</strong>."
+            ],
+            "anatomy_strips": [
+              { "sym": "$X \\in \\mathbb{R}^{N \\times D}$", "desc": "N patient rows by D biomarker columns.", "ar": "مصفوفة البيانات", "np": "X.shape == (N, D)", "tone": "cyan" },
+              { "sym": "$\\boldsymbol{x}_i$", "desc": "Row i: one patient across all D features.", "ar": "متجه المريض", "np": "X[i, :]  # shape (D,)", "tone": "emerald" },
+              { "sym": "$(N,)$ vs $(N, 1)$", "desc": "1D flat array vs 2D column vector.", "ar": "صف واحد مقابل عمود", "np": "y.ndim == 1 vs 2", "tone": "amber" },
+              { "sym": "$X_{i,j}$", "desc": "Patient i's measurement on biomarker j.", "ar": "العنصر ص،ع", "np": "float(X[i, j])", "tone": "rose" }
+            ]
+          },
+          {
+            "heading": "The Silent NumPy Trap: (N,) vs (N, 1) vs (1, N)",
+            "paragraphs": [
+              "In pure textbook math, we draw a column vector upright cleanly on paper. Inside Python NumPy, however, there are <strong>three different ways</strong> to store the same 3 numbers, and confusing them causes the single most frequent bug in Track 03:",
+              "1) <code>np.array([2.4, 1.8, 118.0])</code> has shape <code>(3,)</code> — notice the empty spot after the comma! It is a <strong>1-D array</strong> (<code>.ndim == 1</code>), neither a true row nor a true column.<br>2) <code>np.array([[2.4], [1.8], [118.0]])</code> has shape <code>(3, 1)</code> — a true <strong>2-D column matrix</strong> (3 rows, 1 column).<br>3) <code>np.array([[2.4, 1.8, 118.0]])</code> has shape <code>(1, 3)</code> — a true <strong>2-D row matrix</strong> (1 row, 3 columns)."
+            ],
+            "callout": {
+              "tone": "warn",
+              "title": "Why You Must Print .shape Every Time",
+              "text": "Writing <code>w = np.array([0.5, 2.0])</code> creates shape <code>(2,)</code>, which has no orientation. Later, when subtracting predictions from labels, mixing <code>(N, 1)</code> and <code>(N,)</code> produces silent <code>(N, N)</code> corruption without raising any Python error. Always inspect <code>arr.shape</code> and <code>arr.ndim</code>."
+            },
+            "worked_examples": [
+              {
+                "title": "Worked Example: Reading Shapes on a 4-Patient Sepsis Ward Table",
+                "prompt": "We extract 4 ICU stays with 3 biomarkers each: [Lactate, Creatinine, MAP].",
+                "steps": [
+                  "<strong>Matrix $X$:</strong> 4 patient rows × 3 lab columns &rarr; $X \\in \\mathbb{R}^{4 \\times 3}$, so <code>X.shape == (4, 3)</code> and <code>X.ndim == 2</code>.",
+                  "<strong>Single Patient Slicing:</strong> <code>X[0, :]</code> extracts Patient 0 as a 1D array of shape <code>(3,)</code>. Using <code>X[0:1, :]</code> preserves 2D row shape <code>(1, 3)</code>.",
+                  "<strong>Reshaping Safely:</strong> Converting flat target <code>y</code> of shape <code>(4,)</code> into a column vector uses <code>y.reshape(-1, 1)</code> (<code>-1</code> tells NumPy: <em>'compute rows automatically'</em>) &rarr; shape <code>(4, 1)</code>."
+                ]
+              }
+            ]
+          }
+        ],
+        "annotated_code": {
+          "title": "Line-by-Line Annotated NumPy: Inspecting Shapes & Reshaping",
+          "rows": [
+            { "code": "import numpy as np", "note": "Imports NumPy under the universal alias np." },
+            { "code": "X = np.array([[2.4, 1.8, 72], [4.1, 3.0, 58], [1.1, 0.9, 85], [3.2, 2.2, 64]])", "note": "4 rows (patients) by 3 cols (Lactate, Creatinine, MAP) -> shape (4, 3)." },
+            { "code": "p0_flat = X[0, :]", "note": "Integer index 0 collapses the row axis -> 1D array of shape (3,)." },
+            { "code": "p0_row2d = X[0:1, :]", "note": "Slice 0:1 preserves the 2D row axis -> shape (1, 3)." },
+            { "code": "y = np.array([0, 1, 0, 1])", "note": "1D target vector of shape (4,) for 4 patients." },
+            { "code": "y_col = y.reshape(-1, 1)", "note": "Turns (4,) cleanly into a 2D column matrix (4, 1) without copying data when contiguous." }
+          ]
+        },
+        "runnable_demo": {
+          "title": "Verify 1D (N,) vs 2D (N, 1) Shapes Live",
+          "code": "import numpy as np\nX = np.array([[2.4, 1.8, 72.0], [4.1, 3.0, 58.0], [1.1, 0.9, 85.0], [3.2, 2.2, 64.0]])\ny_flat = np.array([0, 1, 0, 1])\ny_col = y_flat.reshape(-1, 1)\nprint('X shape:', X.shape, 'ndim:', X.ndim)\nprint('X[0] shape:', X[0].shape, '| X[0:1] shape:', X[0:1].shape)\nprint('y_flat:', y_flat.shape, '| y_col:', y_col.shape)",
+          "takeaway": "Tap Run Live to confirm X.shape == (4, 3), X[0].shape == (3,), and y_col.shape == (4, 1)."
+        },
+        "confused_drawer": {
+          "ar_cue": "المصفوفة ص × ع: عدد الصفوف (المرضى N) يُكتب دائماً قبل عدد الأعمدة (التحاليل D)",
+          "layer1": "Think of a hospital Excel sheet. Patients are horizontal rows going down (say 1,000 patients), and lab tests are vertical columns going across (say 12 labs). Even if you forget the Greek symbols, remember: <strong>Rows first, Features second</strong> (<code>1000 × 12</code>).",
+          "layer2": "Why does <code>X[0]</code> give <code>(3,)</code> instead of <code>(1, 3)</code>? Indexing with a single integer <code>0</code> strips one pair of square brackets: <code>[[2.4, 1.8, 72]]</code> becomes <code>[2.4, 1.8, 72]</code> (1 bracket = 1D). Slicing <code>0:1</code> keeps the outer bracket = 2D.",
+          "layer3": "Formally, a matrix $X \\in \\mathbb{R}^{N \\times D}$ maps row index $i \\in \\{0,\\dots,N-1\\}$ and col index $j \\in \\{0,\\dots,D-1\\}$ to $x_{ij} \\in \\mathbb{R}$. NumPy stores an integer tuple <code>shape</code> and axis count <code>ndim = len(shape)</code>."
+        },
+        "micro_check": {
+          "prompt": "You have 120 emergency-room stays and 8 vital/lab features per stay. After extracting a binary sepsis label array y_col = y.reshape(-1, 1), what are X.shape and y_col.shape?",
+          "options": [
+            "X.shape == (8, 120) and y_col.shape == (120,)",
+            "X.shape == (120, 8) and y_col.shape == (120, 1)",
+            "X.shape == (120, 8) and y_col.shape == (1, 120)",
+            "X.shape == (128, 1) and y_col.shape == (120, 1)"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Swapped axes! Patients (N=120) MUST be rows first, features (D=8) second — and reshape(-1, 1) guarantees 2D with 1 column.",
+            "Exact match! N=120 sample rows first, D=8 feature columns second, and reshape(-1, 1) creates a true 2D column vector (120, 1).",
+            "Close on X, but reshape(-1, 1) puts 1 in the COLUMN position: (120, 1), not a row vector (1, 120).",
+            "Sample counts and feature counts never add together — features sit as separate columns giving (120, 8)."
+          ]
+        }
+      },
+      {
+        "id": "l301_2",
+        "code": "1.2",
+        "title": "Vector Length (L1 & L2 Norms) & Clinical Euclidean Distance",
+        "est_minutes": 6,
+        "narrative_blocks": [
+          {
+            "heading": "Measuring 'How Extreme' a Vector Is: The Euclidean Norm",
+            "paragraphs": [
+              "Suppose a patient's deviation from normal healthy labs is the vector $\\boldsymbol{d} = [3.0,\\ 4.0]^\\top$ (3 units above normal Lactate, 4 units above normal BUN). How far from healthy baseline $[0, 0]$ is this patient overall?",
+              "In Thanawiya geometry, you learned the Pythagorean theorem: hypotenuse $= \\sqrt{3^2 + 4^2} = \\sqrt{9 + 16} = \\sqrt{25} = 5$. In Machine Learning, that arrow length is called the <strong>$L_2$ Norm</strong> (or Euclidean norm) <span class=\"ar-chip\">معيار المتجه</span>, written with double vertical bars: $\\|\\boldsymbol{x}\\|_2 = \\sqrt{\\sum_{j=1}^D x_j^2}$. It works seamlessly in 2 dimensions, 3 dimensions, or 500 biomarkers!",
+              "There is a second cousin you will meet everywhere in ML regularization (Lasso vs Ridge): the <strong>$L_1$ Norm</strong> (Manhattan / taxicab distance), which simply adds the <em>absolute values</em> without squaring: $\\|\\boldsymbol{x}\\|_1 = \\sum_{j=1}^D |x_j|$. For $[3.0, -4.0]$, $L_1 = |3| + |-4| = 7$, while $L_2 = \\sqrt{3^2 + (-4)^2} = 5$."
+            ],
+            "callout": {
+              "tone": "bedside",
+              "title": "Why Unit Scaling Destroys Unstandardized Clinical Distance",
+              "text": "Suppose Patient A vs B differ by 1.0 mg/dL in Creatinine (huge kidney shift!) and 1,000 /uL in Platelets (routine lab noise). Unscaled Euclidean distance computes $\\sqrt{1^2 + 1000^2} = 1000.0005$ — Platelets erase Creatinine completely! We solve unit distortion via Z-score standardization in Module 3.0.3 & 3.1.1."
+            },
+            "worked_examples": [
+              {
+                "title": "Worked Example 1: Hand-Computing L1 & L2 Norms for Two Vectors",
+                "prompt": "Compute $\\|\\boldsymbol{v}\\|_1$ and $\\|\\boldsymbol{v}\\|_2$ for $\\boldsymbol{v} = [1.0, -2.0, 2.0]^\\top$.",
+                "steps": [
+                  "<strong>Step 1 — $L_1$ Norm (Sum of Absolute Values):</strong> $\\|\\boldsymbol{v}\\|_1 = |1.0| + |-2.0| + |2.0| = 1 + 2 + 2 = \\mathbf{5.0}$.",
+                  "<strong>Step 2 — $L_2$ Norm (Square, Sum, Root):</strong> $1^2 + (-2)^2 + 2^2 = 1 + 4 + 4 = 9$. Taking the square root gives $\\|\\boldsymbol{v}\\|_2 = \\sqrt{9} = \\mathbf{3.0}$.",
+                  "<strong>Step 3 — Unit Vector (Direction Only):</strong> Dividing any non-zero vector by its $L_2$ norm gives a unit vector of length 1: $\\hat{\\boldsymbol{v}} = \\boldsymbol{v} / \\|\\boldsymbol{v}\\|_2 = [1/3,\\ -2/3,\\ 2/3]^\\top$, whose length is $\\sqrt{(1/9)+(4/9)+(4/9)} = \\sqrt{1} = 1$."
+                ]
+              },
+              {
+                "title": "Worked Example 2: Euclidean Distance Between Two Patients",
+                "prompt": "Given standardized z-scores Patient A $= [2.0, 1.0]$ and Patient B $= [-1.0, 5.0]$, compute distance $\\|\\boldsymbol{a} - \\boldsymbol{b}\\|_2$.",
+                "steps": [
+                  "<strong>Step 1 — Subtract Coordinates:</strong> $\\boldsymbol{a} - \\boldsymbol{b} = [2.0 - (-1.0),\\ 1.0 - 5.0] = [3.0,\\ -4.0]$.",
+                  "<strong>Step 2 — Apply $L_2$ Norm:</strong> $\\sqrt{3.0^2 + (-4.0)^2} = \\sqrt{9 + 16} = \\sqrt{25} = \\mathbf{5.0}$."
+                ]
+              }
+            ]
+          }
+        ],
+        "annotated_code": {
+          "title": "Line-by-Line NumPy: Norms, Unit Normalization & Pairwise Distance",
+          "rows": [
+            { "code": "v = np.array([1.0, -2.0, 2.0])", "note": "3-biomarker deviation vector (float64)." },
+            { "code": "l1 = np.linalg.norm(v, ord=1)", "note": "ord=1 computes sum(|v_j|) = 5.0." },
+            { "code": "l2 = np.linalg.norm(v)", "note": "Default ord=2 (or None for 1D) computes sqrt(sum(v_j^2)) = 3.0." },
+            { "code": "v_unit = v / np.linalg.norm(v)", "note": "Divides every component by 3.0 -> pure direction vector with norm 1.0." },
+            { "code": "dist_ab = np.linalg.norm(a - b)", "note": "Euclidean distance between Patient A and Patient B." }
+          ]
+        },
+        "runnable_demo": {
+          "title": "Check L1, L2, Unit Vector & Raw-Unit Scale Trap",
+          "code": "import numpy as np\nv = np.array([1.0, -2.0, 2.0])\nprint('L1 norm:', np.linalg.norm(v, ord=1))\nprint('L2 norm:', np.linalg.norm(v))\nv_unit = v / np.linalg.norm(v)\nprint('Unit vector:', v_unit, '| new norm:', np.linalg.norm(v_unit))\n\n# Raw unit trap: Patient A vs B differ by +1.0 Creatinine and +1000 Platelets\ndiff_raw = np.array([1.0, 1000.0])\ndiff_cr_double = np.array([2.0, 1000.0])\nprint('Raw dist (dCr=1):', np.linalg.norm(diff_raw))\nprint('Raw dist (dCr=2):', np.linalg.norm(diff_cr_double))",
+          "takeaway": "Notice how doubling Creatinine changes unscaled Euclidean distance by just 0.0015 while Platelets dominate!"
+        },
+        "confused_drawer": {
+          "ar_cue": "معيار المتجه ‖v‖₂ هو بالضبط قاعدة فيثاغورس: الجذر التربيعي لمجموع مربعات المركبات",
+          "layer1": "In Thanawiya physics/geometry, to find the magnitude <span class=\"ar-chip\">مقدار المتجه</span> of force $(F_x, F_y)$, you computed $\\sqrt{F_x^2 + F_y^2}$. $L_2$ norm is the exact same formula extended to $D$ features.",
+          "layer2": "Why are squares inside $L_2$ positive? Even if a patient's Potassium is $-2$ below normal, $(-2)^2 = +4$. Distance is never negative. Taking the square root returns the number back to the original unit scale.",
+          "layer3": "Wait: on a 2D cohort matrix $X \\in \\mathbb{R}^{N \\times D}$, <code>np.linalg.norm(X, axis=1)</code> computes each patient's norm separately across columns (`shape (N,)`), whereas omitting `axis` computes the Frobenius norm over the entire table!"
+        },
+        "micro_check": {
+          "prompt": "A standardized patient vector is $\\boldsymbol{z} = [-3.0,\\ 0.0,\\ 4.0]$. What are $\\|\\boldsymbol{z}\\|_1$ and $\\|\\boldsymbol{z}\\|_2$?",
+          "options": [
+            "L1 = 1.0, L2 = 5.0",
+            "L1 = 7.0, L2 = 5.0",
+            "L1 = 7.0, L2 = 25.0",
+            "L1 = 5.0, L2 = 7.0"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Remember L1 takes ABSOLUTE values |-3| + |0| + |4| = 7, never raw signed sums -3 + 4 = 1.",
+            "Spot on! L1 = |-3| + 0 + |4| = 7.0, and L2 = sqrt(9 + 0 + 16) = sqrt(25) = 5.0.",
+            "25.0 is the SQUARED L2 norm; don't forget the square root!",
+            "Swapped L1 and L2! L1 sums absolute values (7), while L2 is the shorter Euclidean hypotenuse (5)."
+          ]
+        }
+      },
+      {
+        "id": "l301_3",
+        "code": "1.3",
+        "title": "Dot Product & Cosine Similarity (Algebra + Geometry + Zero-Norm Trap)",
+        "est_minutes": 7,
+        "narrative_blocks": [
+          {
+            "heading": "Two Perspectives on the Same Operation: Algebra vs. Alignment",
+            "paragraphs": [
+              "If you learn only one operation in linear algebra deeply, make it the <strong>Dot Product</strong> (Inner Product) <span class=\"ar-chip\">الضرب القياسي</span>, written $\\boldsymbol{a} \\cdot \\boldsymbol{b}$ or $\\boldsymbol{a}^\\top \\boldsymbol{b}$. It powers linear risk models, logistic regression logits, PCA projections, convolutional filters, AND Transformer attention scores!",
+              "<strong>1. Algebraic Recipe (How you compute it):</strong> Multiply matching coordinates and sum them into ONE single scalar:<br>$$\\boldsymbol{a}^\\top \\boldsymbol{b} = a_1 b_1 + a_2 b_2 + \\dots + a_D b_D = \\sum_{j=1}^D a_j b_j$$",
+              "<strong>2. Geometric Meaning (What it tells you clinically):</strong><br>$$\\boldsymbol{a}^\\top \\boldsymbol{b} = \\|\\boldsymbol{a}\\|_2 \\|\\boldsymbol{b}\\|_2 \\cos\\theta$$<br>Divide both sides by the two lengths and you isolate <strong>Cosine Similarity</strong>: $\\cos\\theta = \\frac{\\boldsymbol{a}^\\top \\boldsymbol{b}}{\\|\\boldsymbol{a}\\|_2 \\|\\boldsymbol{b}\\|_2} \\in [-1, +1]$."
+            ],
+            "callout": {
+              "tone": "bedside",
+              "title": "What Sign of Dot Product Means Without Computing Any Angle",
+              "text": "• <strong>Dot &gt; 0 (Acute &lt; 90°):</strong> Patient biomarkers point in the SAME clinical risk direction.<br>• <strong>Dot = 0 (Orthogonal = 90°):</strong> Completely independent directions (remember this — PCA axes are orthogonal!).<br>• <strong>Dot &lt; 0 (Obtuse &gt; 90°):</strong> Patient biomarkers point in OPPOSITE protective vs. risk directions."
+            },
+            "worked_examples": [
+              {
+                "title": "Worked Example 1: Clinical Risk Score z = w^T x",
+                "prompt": "A sepsis model uses weights $\\boldsymbol{w} = [0.5,\\ 2.0]^\\top$ on <code>[Lactate, Creatinine]</code>. Score Patient A $= [2.0,\\ 1.0]^\\top$ and Patient B $= [1.0,\\ 4.0]^\\top$.",
+                "steps": [
+                  "<strong>Patient A:</strong> $z_A = (0.5)(2.0) + (2.0)(1.0) = 1.0 + 2.0 = \\mathbf{3.0}$.",
+                  "<strong>Patient B:</strong> $z_B = (0.5)(1.0) + (2.0)(4.0) = 0.5 + 8.0 = \\mathbf{8.5}$. Patient B scores higher because Creatinine carries weight $2.0$."
+                ]
+              },
+              {
+                "title": "Worked Example 2: Cosine Similarity — Ignoring Severity Magnitude",
+                "prompt": "Compare Patient P1 $= [1.0, 2.0]$ with Patient P2 $= [3.0, 6.0]$ (same lab ratio, $3\\times$ higher values) and Patient P3 $= [-2.0, 1.0]$.",
+                "steps": [
+                  "<strong>P1 vs P2:</strong> Dot $= (1)(3) + (2)(6) = 15$. Norms: $\\|P1\\| = \\sqrt{5}$, $\\|P2\\| = \\sqrt{45} = 3\\sqrt{5}$. Product of norms $= 3 \\cdot 5 = 15$. Therefore $\\cos\\theta = 15/15 = \\mathbf{+1.0}$ ($0^\\circ$ — identical phenotype direction!).",
+                  "<strong>P1 vs P3:</strong> Dot $= (1)(-2) + (2)(1) = -2 + 2 = \\mathbf{0}$ &rarr; $\\cos\\theta = \\mathbf{0.0}$ ($90^\\circ$ orthogonal)."
+                ]
+              }
+            ]
+          }
+        ],
+        "inline_canvas": {
+          "type": "vector_dot_and_transform",
+          "initialTab": "dot"
+        },
+        "annotated_code": {
+          "title": "Line-by-Line Safe Cosine Similarity With Zero-Norm Guard",
+          "rows": [
+            { "code": "def safe_cosine(a: np.ndarray, b: np.ndarray) -> float:", "note": "Takes two 1D biomarker or embedding vectors." },
+            { "code": "    denom = float(np.linalg.norm(a) * np.linalg.norm(b))", "note": "Product of L2 norms. Equals 0.0 if either patient vector is all zeros!" },
+            { "code": "    if denom < 1e-12: return 0.0", "note": "CRITICAL GUARD: prevents 0.0 / 0.0 = NaN silent poisoning in embeddings/RAG." },
+            { "code": "    return float(np.clip((a @ b) / denom, -1.0, 1.0))", "note": "Uses @ operator and clips tiny float rounding like 1.0000000000000002 before arccos." }
+          ]
+        },
+        "runnable_demo": {
+          "title": "Test Cosine Magnitude Invariance & Zero-Norm NaN Crash",
+          "code": "import numpy as np\np1 = np.array([1.0, 2.0])\np2 = np.array([3.0, 6.0])\np3 = np.array([-2.0, 1.0])\n\ncos_12 = (p1 @ p2) / (np.linalg.norm(p1) * np.linalg.norm(p2))\ncos_13 = (p1 @ p3) / (np.linalg.norm(p1) * np.linalg.norm(p3))\nprint('cos(p1, p2):', round(float(cos_12), 4), '| Euclidean dist:', round(float(np.linalg.norm(p1 - p2)), 4))\nprint('cos(p1, p3):', round(float(cos_13), 4))\n\nzero = np.array([0.0, 0.0])\nprint('Unguarded zero-vector cosine:', (zero @ p1) / (np.linalg.norm(zero) * np.linalg.norm(p1)))",
+          "takeaway": "Drag the sliders in the canvas above and run this code: scaled vectors share cosine 1.0 despite large Euclidean distance, while an all-zero vector creates NaN without a guard."
+        },
+        "confused_drawer": {
+          "ar_cue": "الضرب القياسي: أ · ب = أ₁ب₁ + أ₂ب₂ = ‖أ‖ ‖ب‖ جتا θ",
+          "layer1": "Remember Thanawiya mechanics: Work $= \\vec{F} \\cdot \\vec{d} = F\\,d\\,\\cos\\theta$! Only the part of force pulling IN THE DIRECTION of motion counts. Perpendicular force ($90^\\circ$, $\\cos 90^\\circ = 0$) does zero work.",
+          "layer2": "Why can two vectors have huge dot product even if they aren't perfectly aligned? Because $\\boldsymbol{a}^\\top \\boldsymbol{b}$ grows with vector length! Cosine similarity divides out both lengths so a quiet patient `[1, 2]` and severe patient `[10, 20]` have identical direction score `+1.0`.",
+          "layer3": "In floating-point arithmetic, parallel unit vectors can yield `(u @ u) == 1.0000000000000002`. Passing `1.0000000000000002` into `np.arccos` produces `NaN`, so production code always clips to `[-1.0, 1.0]` AND guards `denom < 1e-12`."
+        },
+        "micro_check": {
+          "prompt": "Clinical weight vector is $\\boldsymbol{w} = [1.0, -2.0]^\\top$ and Patient X has centered features $\\boldsymbol{x} = [2.0, 1.0]^\\top$. What are $\\boldsymbol{w}^\\top \\boldsymbol{x}$ and the angle between $\\boldsymbol{w}$ and $\\boldsymbol{x}$?",
+          "options": [
+            "Dot = 4.0, acute angle (< 90 deg)",
+            "Dot = 0.0, exactly 90 deg (orthogonal)",
+            "Dot = -4.0, obtuse angle (> 90 deg)",
+            "Dot = [2.0, -2.0], cannot define an angle"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Check the sign on the second term: (-2.0)(1.0) = -2.0, not +2.0!",
+            "Correct! (1.0)(2.0) + (-2.0)(1.0) = 2.0 - 2.0 = 0.0 -> zero dot product means strictly 90 degrees orthogonal.",
+            "Wait: (+1)(+2) is +2, which cancels (-2)(+1) = -2 down to 0.0.",
+            "Dot product sums the products into ONE scalar, not a 2-element array (that would be elementwise *)."
+          ]
+        }
+      },
+      {
+        "id": "l301_4",
+        "code": "1.4",
+        "title": "Matrix Multiplication (N×D) @ (D×K) & Matrix Transpose Rules",
+        "est_minutes": 7,
+        "narrative_blocks": [
+          {
+            "heading": "Batching Dot Products Together: How (N×D) @ (D×K) Works",
+            "paragraphs": [
+              "Writing a Python <code>for</code> loop over 100,000 patients is painfully slow. Matrix multiplication $Z = X W$ lets us run <strong>thousands of dot products simultaneously in compiled C/BLAS machine code</strong> using the <code>@</code> operator.",
+              "The Golden Dimension Match Rule is simple: write the two shapes side by side:<br>$$(N \\times \\mathbf{D}) \\ @ \\ (\\mathbf{D} \\times K) \\implies (N \\times K)$$<br>The <strong>two inner dimensions MUST match ($D = D$)</strong> and cancel out, leaving the outer dimensions $(N \\times K)$! Each entry $Z_{i,k}$ in row $i$, column $k$ is literally the <strong>dot product of Row $i$ of $X$ with Column $k$ of $W$</strong>."
+            ],
+            "callout": {
+              "tone": "danger",
+              "title": "Two Laws From School That Break With Matrices",
+              "text": "<strong>1. Order matters:</strong> $A B \\neq B A$ (and $B A$ often doesn't even have matching inner dimensions!).<br><strong>2. Never confuse <code>*</code> with <code>@</code> in NumPy:</strong> <code>A * B</code> multiplies element-by-element (Hadamard product); <code>A @ B</code> executes true linear-algebra matrix multiplication!"
+            },
+            "tiny_steppers": [
+              {
+                "id": "ts_301_matmul_full",
+                "title": "Step-by-Step Hand Trace: Cohort X (3×2) @ Two-Head Weights W (2×2)",
+                "intro": "3 patients [Lactate, Creatinine] scored by 2 clinical heads (Column 0 = Sepsis score, Column 1 = AKI score). Click Reveal Next Step to trace every cell:",
+                "steps": [
+                  "<strong>Step 1 — Check Shape Validity:</strong><br>$X = \\begin{bmatrix} 2 & 1 \\\\ 1 & 4 \\\\ 3 & 0 \\end{bmatrix}_{(3\\times 2)}$, $W = \\begin{bmatrix} 0.5 & 0.0 \\\\ 2.0 & 1.5 \\end{bmatrix}_{(2\\times 2)}$. Inner dimensions match ($2=2$) &rarr; output shape MUST be $(3 \\times 2)$.",
+                  "<strong>Step 2 — Row 1 (Patient 1 $[2, 1]$):</strong><br>Col 0 (Sepsis): $(2)(0.5) + (1)(2.0) = 1.0 + 2.0 = \\mathbf{3.0}$.<br>Col 1 (AKI): $(2)(0.0) + (1)(1.5) = 0 + 1.5 = \\mathbf{1.5}$.",
+                  "<strong>Step 3 — Rows 2 &amp; 3:</strong><br>Patient 2 $[1, 4]$: Sepsis $= 0.5 + 8.0 = \\mathbf{8.5}$, AKI $= 0 + 6.0 = \\mathbf{6.0}$.<br>Patient 3 $[3, 0]$: Sepsis $= 1.5 + 0 = \\mathbf{1.5}$, AKI $= 0 + 0 = \\mathbf{0.0}$.<br>Result: $Z = \\begin{bmatrix} 3.0 & 1.5 \\\\ 8.5 & 6.0 \\\\ 1.5 & 0.0 \\end{bmatrix}$."
+                ]
+              }
+            ]
+          },
+          {
+            "heading": "Transpose (X^T) & The 'Socks-and-Shoes' Reversal Law",
+            "paragraphs": [
+              "<strong>Transpose</strong> <span class=\"ar-chip\">مدوّر المصفوفة</span> flips rows into columns across the main diagonal: if $A$ has shape $(N \\times D)$, then $A^\\top$ has shape $(D \\times N)$, and element $(A^\\top)_{j,i} = A_{i,j}$. In NumPy, you write <code>A.T</code>.",
+              "When weight vectors arrive as row vectors (<code>W_rows</code> with shape <code>(K, D)</code> — which is actually how PyTorch <code>nn.Linear</code> stores weights!), multiplying <code>X @ W_rows</code> fails because inner dims are $D$ vs $K$. Transposing fixes it cleanly: <code>X @ W_rows.T</code> gives $(N \\times D) @ (D \\times K) \\to (N \\times K)$!",
+              "Also memorize the <strong>Socks-and-Shoes Rule</strong> for transposing a product: $(A B)^\\top = B^\\top A^\\top$. Just as you take off shoes BEFORE socks, transposing reverses the multiplication order!"
+            ]
+          }
+        ],
+        "annotated_code": {
+          "title": "Line-by-Line Matrix Multiply, Transpose & Order Reversal",
+          "rows": [
+            { "code": "X = np.array([[2.0, 1.0], [1.0, 4.0], [3.0, 0.0]])", "note": "Shape (3, 2): 3 patients, 2 labs." },
+            { "code": "W_rows = np.array([[0.5, 2.0], [0.0, 1.5]])", "note": "Shape (2, 2): Row 0 = Sepsis weights, Row 1 = AKI weights (PyTorch style!)." },
+            { "code": "Z = X @ W_rows.T", "note": "(3, 2) @ (2, 2) -> (3, 2). Note W_rows.T puts each clinical head in its own column!" },
+            { "code": "assert np.allclose((X @ W_rows.T).T, W_rows @ X.T)", "note": "Verifies (AB)^T == B^T A^T numerically!" }
+          ]
+        },
+        "runnable_demo": {
+          "title": "Verify (3×2) @ (2×2) & (AB)^T == B^T A^T Live",
+          "code": "import numpy as np\nX = np.array([[2.0, 1.0], [1.0, 4.0], [3.0, 0.0]])\nW_rows = np.array([[0.5, 2.0], [0.0, 1.5]])\nZ = X @ W_rows.T\nprint('Z = X @ W_rows.T:\\n', Z)\nprint('Bad W_rows (wrong orientation!):\\n', X @ W_rows)\nprint('Socks-and-shoes check:', np.allclose(Z.T, W_rows @ X.T))",
+          "takeaway": "Compare X @ W_rows.T (matches our hand-worked Sepsis/AKI scores) vs forgetting .T (silently runs because W happens to be square 2x2, producing totally wrong scores!)."
+        },
+        "confused_drawer": {
+          "ar_cue": "شرط ضرب المصفوفتين: عدد أعمدة الأولى = عدد صفوف الثانية، و (أ ب)^مد = ب^مد × أ^مد",
+          "layer1": "Imagine <code>X</code> is Patients × Labs and <code>W</code> is Labs × Diagnoses. When you multiply them, <em>Labs cancel in the middle</em> — just like unit cancellation in pharmacology (<code>patients/lab × lab/diagnosis = patients/diagnosis</code>)!",
+          "layer2": "Why did <code>X @ W_rows</code> above NOT throw an error even though it gave wrong numbers? Because <code>W_rows</code> was square <code>(2, 2)</code>! Inner dims matched either way, so Python ran silently while scoring Lactate with the wrong weights. Never guess transpose on square matrices — verify column semantics!",
+          "layer3": "Formally, for $A \\in \\mathbb{R}^{m \\times n}$ and $B \\in \\mathbb{R}^{n \\times p}$, $(AB)_{ik} = \\sum_{j=1}^n A_{ij} B_{jk}$. Transposing swaps indices: $((AB)^\\top)_{ki} = \\sum_j B_{jk} A_{ij} = \\sum_j (B^\\top)_{kj} (A^\\top)_{ji} = (B^\\top A^\\top)_{ki}$."
+        },
+        "micro_check": {
+          "prompt": "Cohort matrix X has shape (100, 5) and weight matrix W_rows is stored as (3, 5) (3 clinical heads, 5 biomarkers each). Which expression correctly outputs (100, 3) scores?",
+          "options": [
+            "X * W_rows.T",
+            "W_rows @ X",
+            "X @ W_rows.T",
+            "X.T @ W_rows"
+          ],
+          "correct_index": 2,
+          "feedback": [
+            "Elementwise * fails ValueError on (100, 5) * (5, 3) — and even when shapes broadcast, * is NOT dot product.",
+            "(3, 5) @ (100, 5) crashes because inner dimensions 5 and 100 do not touch.",
+            "Yes! X (100, 5) @ W_rows.T (5, 3) -> inner 5 touches 5, leaving exact shape (100, 3).",
+            "X.T @ W_rows is (5, 100) @ (3, 5) -> inner 100 != 3 crashes immediately."
+          ]
+        }
+      },
+      {
+        "id": "l301_5",
+        "code": "1.5",
+        "title": "NumPy Broadcasting & Silent (N, 1) - (N,) Shape Traps",
+        "est_minutes": 6,
+        "narrative_blocks": [
+          {
+            "heading": "Why Useful Broadcasting Also Creates Silent Medical AI Bugs",
+            "paragraphs": [
+              "Suppose you want to subtract each biomarker's mean (say <code>mean_vec</code>, shape <code>(3,)</code>) from all 1,000 patients in <code>X</code> (shape <code>(1000, 3)</code>). Manually tiling `mean_vec` 1,000 times wastes RAM. Instead, NumPy <strong>broadcasts</strong> the smaller array virtually along the missing/1 axis!",
+              "NumPy applies <strong>one strict 2-step rule</strong> for every elementwise operation (<code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>):<br>1. <strong>Align shapes RIGHT-TO-LEFT</strong> (trailing axes first; pad missing left axes with <code>1</code>).<br>2. Two aligned dimensions are compatible <strong>ONLY if they are equal OR one of them is 1</strong> (a <code>1</code> stretches to match the other size).",
+              "Now watch the nightmare bug: what happens when you subtract true labels <code>y_true</code> (shape <code>(50,)</code>) from column predictions <code>y_pred</code> (shape <code>(50, 1)</code>)?<br>Align right-to-left: <code>(50, 1)</code> and <code>(1, 50)</code>. Both axes have a <code>1</code> paired with <code>50</code>! NumPy silently creates a <strong><code>50 × 50</code> pairwise subtraction matrix</strong> of every patient against every OTHER patient — and <code>np.mean(diff ** 2)</code> returns a completely plausible-looking wrong MSE without warning!"
+            ],
+            "worked_examples": [
+              {
+                "title": "Worked Example: Tracing 3 Broadcasting Pairs Right-to-Left",
+                "prompt": "Apply the trailing-axis rule on three common ML expressions:",
+                "steps": [
+                  "<strong>Case 1 (Intended Column Mean Subtraction):</strong> <code>X (100, 3) - mu (3,)</code> &rarr; aligns as <code>(100, 3)</code> and <code>(1, 3)</code> &rarr; stretches 1 to 100 &rarr; valid <code>(100, 3)</code>!",
+                  "<strong>Case 2 (Intended Patient Norm Division):</strong> <code>X (100, 3) / row_norms (100, 1)</code> &rarr; aligns as <code>(100, 3)</code> and <code>(100, 1)</code> &rarr; stretches 1 to 3 &rarr; valid <code>(100, 3)</code>!",
+                  "<strong>Case 3 (SILENT BUG!):</strong> <code>y_pred (50, 1) - y_true (50,)</code> &rarr; pads left with 1: <code>(50, 1)</code> vs <code>(1, 50)</code> &rarr; output becomes <code>(50, 50)</code> instead of <code>(50,)</code>!"
+                ]
+              }
+            ]
+          }
+        ],
+        "inline_twin_trace": {
+          "leaked_label": "BUGGY: (N, 1) - (N,) -> (N, N) Matrix!",
+          "true_label": "SAFE: Explicit .ravel() -> (N,) Diff",
+          "leaked_code": "# Silent AI Draft — raises ZERO errors!\ny_pred = X @ w_col           # shape (N, 1)\ndiff = y_pred - y_true_1d    # (N, 1) - (N,) broadcasts to (N, N)!\nmse = float(np.mean(diff ** 2))  # garbage scalar averaging cross-patient diffs!",
+          "true_code": "# Defensive Clinical Residual Check\ny_pred = (X @ w_col).ravel() # explicitly flatten to (N,)\nassert y_pred.shape == y_true_1d.shape\ndiff = y_pred - y_true_1d    # strict 1-to-1 patient subtraction (N,)\nmse = float(np.mean(diff ** 2))"
+        },
+        "runnable_demo": {
+          "title": "Witness (4, 1) - (4,) Cross-Patient MSE Corruption Live",
+          "code": "import numpy as np\ny_pred_col = np.array([[1.0], [2.0], [4.0], [3.0]])\ny_true_1d = np.array([1.0, 2.0, 4.0, 3.0]) # ZERO actual error!\nbad_diff = y_pred_col - y_true_1d\nprint('Buggy shape:', bad_diff.shape, '| Buggy MSE (should be 0.0!):', np.mean(bad_diff ** 2))\ngood_diff = y_pred_col.ravel() - y_true_1d\nprint('Fixed shape:', good_diff.shape, '| True MSE:', np.mean(good_diff ** 2))",
+          "takeaway": "Even when every single prediction is 100% perfect, (4, 1) - (4,) invents a non-zero error across patients!"
+        },
+        "confused_drawer": {
+          "ar_cue": "البث التلقائي في بايثون يقارن الأبعاد من اليمين لليسار ويُمدّد البُعد 1 بصمت",
+          "layer1": "Suppose you have 4 patients' predicted scores written down a vertical column (`(4, 1)`) and true scores written across a flat row (`(4,)`). NumPy builds a 4×4 multiplication-table-style grid subtracting every row against every column!",
+          "layer2": "Rule of thumb: whenever dividing or subtracting a vector across ROWS of `X (N, D)` (like normalizing each patient), the vector MUST be explicit <code>(N, 1)</code> (`keepdims=True`). Whenever normalizing across COLUMNS (subtracting feature means), shape MUST be <code>(D,)</code> or <code>(1, D)</code>.",
+          "layer3": "Always insert <code>assert a.shape == b.shape</code> before computing residuals (`y_pred - y_true`) or binary cross-entropy terms (`y * np.log(p)`)."
+        },
+        "micro_check": {
+          "prompt": "What output shape does `(10, 4) - (10,)` produce in NumPy, and what about `(10, 4) - (10, 1)`?",
+          "options": [
+            "Both produce shape (10, 4)",
+            "(10, 4) - (10,) raises ValueError; (10, 4) - (10, 1) gives (10, 4)",
+            "(10, 4) - (10,) gives (10, 4); (10, 4) - (10, 1) gives (40,)",
+            "(10, 4) - (10,) raises a silent (10, 10) bug"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Check right-to-left on (10, 4) vs (1, 10): trailing 4 != 10 and neither is 1!",
+            "Correct! Right-to-left compares 4 vs 10 (incompatible -> ValueError!), whereas (10, 4) vs (10, 1) compares 4 vs 1 and 10 vs 10 -> valid (10, 4)!",
+            "Check axis sizes: (10, 4) vs (1, 10) cannot broadcast trailing 4 with 10.",
+            "(N, 1) - (N,) is silent (N, N), whereas (N, 4) - (N,) at least fails loudly with ValueError because 4 != N."
+          ]
+        }
+      },
+      {
+        "id": "l301_6",
+        "code": "1.6",
+        "title": "2×2 Transforms, Determinants, Inverses & Geometric Eigen Preview",
+        "est_minutes": 7,
+        "narrative_blocks": [
+          {
+            "heading": "Matrices as Verbs: What Does A Actually DO to Space?",
+            "paragraphs": [
+              "Until now we treated a matrix $X$ as a passive data table. Now flip the lens (just like <em>3Blue1Brown</em>): a square $2 \\times 2$ matrix $A = \\begin{bmatrix} a & b \\\\ c & d \\end{bmatrix}$ is an <strong>action</strong> that stretches, rotates, or shears the entire 2D lab plane!",
+              "Where do the two standard basis arrows $\\hat{\\imath} = [1, 0]^\\top$ and $\\hat{\\jmath} = [0, 1]^\\top$ land after multiplying by $A$? Literally in the <strong>two columns of $A$</strong>: $A\\hat{\\imath} = [a, c]^\\top$ and $A\\hat{\\jmath} = [b, d]^\\top$.",
+              "That unlocks the geometric truth of the <strong>Determinant</strong> <span class=\"ar-chip\">المحددة</span>: $\\det(A) = ad - bc$ is the <strong>exact area scaling factor</strong> of that transformation! If the original unit square between $\\hat{\\imath}$ and $\\hat{\\jmath}$ had area $1$, after transforming by $A$ its new parallelogram has signed area $\\det(A)$."
+            ],
+            "callout": {
+              "tone": "danger",
+              "title": "When det(A) = 0 in Clinical ML: Collinear Lab Collapse",
+              "text": "If $\\det(A) = 0$, the 2D plane gets squished flat onto a 1D line (area shrinks to zero!). Information is permanently destroyed, so <strong>no inverse $A^{-1}$ exists</strong>! Clinically, this happens when two features are exact linear copies (e.g., <code>Weight_kg</code> and <code>Weight_g = 1000 * Weight_kg</code>) — breaking unregularized Normal Equation regression <code>(X^T X)^-1</code>."
+            },
+            "worked_examples": [
+              {
+                "title": "Worked Example: 2×2 Determinant, Inverse & Eigen Preview",
+                "prompt": "Analyze $A = \\begin{bmatrix} 3 & 1 \\\\ 2 & 4 \\end{bmatrix}$ and $S = \\begin{bmatrix} 2 & 4 \\\\ 1 & 2 \\end{bmatrix}$.",
+                "steps": [
+                  "<strong>1. Determinant of A:</strong> $\\det(A) = (3)(4) - (1)(2) = 12 - 2 = \\mathbf{10} \\neq 0$ (invertible; expands areas $10\\times$).",
+                  "<strong>2. Closed-Form 2×2 Inverse <span class=\"ar-chip\">المعكوس الضربي</span>:</strong> Swap main diagonal $(a, d)$, negate off-diagonal $(-b, -c)$, divide by $\\det(A)$:<br>$$A^{-1} = \\frac{1}{ad - bc} \\begin{bmatrix} d & -b \\\\ -c & a \\end{bmatrix} = \\frac{1}{10} \\begin{bmatrix} 4 & -1 \\\\ -2 & 3 \\end{bmatrix} = \\begin{bmatrix} 0.4 & -0.1 \\\\ -0.2 & 0.3 \\end{bmatrix}$$Check: $A A^{-1} = I = \\begin{bmatrix} 1 & 0 \\\\ 0 & 1 \\end{bmatrix}$.",
+                  "<strong>3. Singular Case S:</strong> $\\det(S) = (2)(2) - (4)(1) = 4 - 4 = \\mathbf{0}$ (Column 2 is exactly $2\\times$ Column 1!). Dividing by $\\det(S)=0$ is impossible — $S$ has no inverse!",
+                  "<strong>4. Preview of Module 3.1.1 (Eigenvectors):</strong> Most arrows change angle when multiplied by $A$. The rare special arrows that stay strictly on their OWN span line ($A\\boldsymbol{v} = \\lambda\\boldsymbol{v}$, stretched by scalar $\\lambda$) are <strong>eigenvectors</strong> — the backbone of Clinical PCA!"
+                ]
+              }
+            ]
+          }
+        ],
+        "inline_canvas": {
+          "type": "vector_dot_and_transform",
+          "initialTab": "tf"
+        },
+        "runnable_demo": {
+          "title": "Verify 2×2 Inverse, Singular Det=0 & Eigen-Axes Live",
+          "code": "import numpy as np\nA = np.array([[3.0, 1.0], [2.0, 4.0]])\nprint('det(A):', round(float(np.linalg.det(A)), 4))\nA_inv = np.linalg.inv(A)\nprint('A_inv:\\n', A_inv)\nprint('A @ A_inv == I:\\n', np.round(A @ A_inv, 10))\n\nS = np.array([[2.0, 4.0], [1.0, 2.0]])\nprint('det(Singular S):', np.linalg.det(S))\ntry:\n    print(np.linalg.inv(S))\nexcept np.linalg.LinAlgError as e:\n    print('Caught expected crash:', e)",
+          "takeaway": "Click 'Symmetric (2 Eigen Axes)' on the canvas above to see dashed lines that never rotate when transformed — those become Principal Components in Topic 3.1!"
+        },
+        "confused_drawer": {
+          "ar_cue": "المحددة = أد - ب جـ. المعكوس الضربي لـ 2×2: (1 / المحددة) × تبديل القطر الرئيسي وعكس إشارة الآخر",
+          "layer1": "Think of $A^{-1}$ as an 'Undo button'. If $A$ stretches space by $10\\times$ ($\\det=10$), $A^{-1}$ shrinks it back by $1/10$. If $A$ crushes 2D space flat onto a 1D line ($\\det=0$), you cannot un-crush a flattened pancake back to 2D!",
+          "layer2": "Why did Column 2 = $2 \\times$ Column 1 force $\\det = 0$? Because both basis arrows $T(\\hat{\\imath})=[2, 1]$ and $T(\\hat{\\jmath})=[4, 2]$ landed on the SAME diagonal line, making the parallelogram area $0$.",
+          "layer3": "In numerical linear algebra, we rarely call `np.linalg.inv(A)` to solve $Ax = b$; we call `np.linalg.solve(A, b)` (or `np.linalg.lstsq`) because Gaussian/QR elimination avoids rounding amplification when $\\det(A)$ is tiny."
+        },
+        "micro_check": {
+          "prompt": "A hospital feature matrix drops two biomarkers `[Temp_C, Temp_F_approx]` into covariance $C = \\begin{bmatrix} 2.0 & 3.6 \\\\ 3.6 & 6.48 \\end{bmatrix}$, where row 2 equals $1.8 \\times$ row 1. What happens to $\\det(C)$ and $C^{-1}$?",
+          "options": [
+            "det(C) = 12.96, so C^-1 shrinks variance by 12.96x",
+            "det(C) = 0.0 (singular collinear matrix), so C^-1 does not exist",
+            "det(C) = -1.0, flipping the orientation of temperature",
+            "C^-1 exists only after taking C.T"
+          ],
+          "correct_index": 1,
+          "feedback": [
+            "Check ad - bc: (2.0)(6.48) - (3.6)(3.6) = 12.96 - 12.96 = 0!",
+            "Exactly right! Exact linear dependence makes ad = bc, collapsing area to det(C) = 0 and breaking matrix inversion.",
+            "Remember ad - bc: 12.96 - 12.96 = 0, not -1.0.",
+            "Since C is symmetric, C.T == C — transposing cannot rescue a singular det = 0 matrix."
+          ]
+        }
       }
     ],
-    "canvas_widget": {
-      "type": "vector_dot_and_transform"
-    },
-    "twin_trace": {
-      "leaked_label": "BUGGY: * & 1D Residual [(N, N) Matrix!]",
-      "true_label": "SAFE: @ & Aligned Shapes [(N, 1) Scores]",
-      "diff_line_index": 2,
-      "leaked_code": "# Buggy AI Draft (no SyntaxError raised!)\nscores = X * w_1d            # returns (N, D) instead of (N, 1)\nerr = y_pred_col - y_true_1d # (N,1) - (N,) broadcasts to (N, N)!",
-      "true_code": "# Safe Vectorized Linear Algebra\nscores = X @ w_col           # (N, D) @ (D, 1) -> (N, 1) scores\nerr = y_pred_col.ravel() - y_true_1d # strict (N,) 1-to-1 patient diff"
-    },
-    "api_2026_override": "In NumPy >= 2.0 and modern PyTorch/ML codebases, always use the `@` matrix operator rather than legacy `np.matrix` (deprecated/removed mindset) or ambiguous `*`, and align `(N, 1)` vs `(N,)` explicitly.",
-    "top_confusions": [
-      { "q": "Why does (50, 1) - (50,) NOT raise a ValueError in NumPy?", "a": "NumPy aligns trailing axes right-to-left: (50, 1) and (1, 50) both stretch along the 1 axes to produce a silent 50×50 pairwise difference matrix!" },
-      { "q": "When is det(A) = 0 clinically meaningful?", "a": "Zero determinant means two biomarkers are exact linear copies (e.g., Weight_kg and Weight_g). Space collapses onto a line, so Normal Equation inversion (X^T X)^-1 fails." }
-    ]
+    "api_2026_override": "In NumPy >= 2.0 and modern PyTorch/ML codebases, always use the `@` matrix operator rather than legacy `*`, never use removed `np.matrix`, and align `(N, 1)` vs `(N,)` explicitly before computing residuals."
   },
   "stage2_math_gate": {
     "prompt_latex": "Practice with the S Pen pad first: (1) Compute the weighted patient risk score $z = [2.0, 1.0] \\cdot [0.5, 2.0]^\\top$. (2) Compute $\\det(A) = ad - bc$ for $A = \\begin{bmatrix} 3 & 1 \\\\ 2 & 4 \\end{bmatrix}$.",
@@ -109,7 +520,7 @@
   "stage4_paradox_lab": {
     "code": "import numpy as np\ny_pred = np.array([[3.0], [8.5], [1.5]])\ny_true = np.array([1.0, 9.0, 2.0])\nprint('shape:', (y_pred - y_true).shape)\nv_zero = np.array([0.0, 0.0])\nv_ref  = np.array([1.0, 2.0])\nprint('cosine:', (v_zero @ v_ref) / (np.linalg.norm(v_zero) * np.linalg.norm(v_ref)))",
     "prediction_prompt": "Before running, predict the exact printed shape of (y_pred - y_true) and what value 'cosine' will print for v_zero = [0, 0]:",
-    "explanation": "(3, 1) - (3,) silently expands into a (3, 3) pairwise difference matrix instead of length-3 error vector, and unguarded 0 / 0 yields NaN instead of raising or returning 0.0."
+    "explanation": "(3, 1) - (3,) silently expands into a (3, 3) pairwise difference matrix instead of a length-3 error vector, and unguarded 0 / 0 yields NaN instead of raising or returning 0.0."
   },
   "stage5_checklist": [
     { "id": "c1", "label": "I can map Arabic secondary terms (الضرب القياسي, مدوّر المصفوفة, المحددة) directly to ML symbols & NumPy." },

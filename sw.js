@@ -1,5 +1,5 @@
-/* Clinical AI Studio PWA v2.0 Service Worker — 100% Self-Hosted Offline Cache */
-const CACHE_VERSION = "clinical-ai-studio-v2.0.0";
+/* Clinical AI Studio PWA v2.1 Service Worker — 100% Self-Hosted Offline Cache */
+const CACHE_VERSION = "clinical-ai-studio-v2.1.0";
 
 const APP_SHELL_ASSETS = [
   "./",
@@ -12,8 +12,12 @@ const APP_SHELL_ASSETS = [
   "./pyodide-worker.js",
   "./chapters/index.json",
   "./chapters/3_0_1.json",
+  "./chapters/3_0_2.json",
+  "./chapters/3_0_3.json",
   "./chapters/3_1_1.json",
   "./chapters/module_3_0_1.html",
+  "./chapters/module_3_0_2.html",
+  "./chapters/module_3_0_3.html",
   "./chapters/module_3_1_1.html",
   "./assets/icons/icon-192.svg",
   "./assets/icons/icon-512.svg",

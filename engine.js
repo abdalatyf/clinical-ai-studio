@@ -27,6 +27,8 @@
         unlockedStage: 0,
         gate0Answers: {},
         stage1Interacted: false,
+        stage1ActiveLesson: 0,
+        stage1LessonChecks: {},
         stage2Attempts: 0,
         stage2Passed: false,
         bugs: {},
@@ -36,6 +38,10 @@
         stage5Checklist: {}
       };
       saveStore();
+    } else {
+      const m = store.modules[id];
+      if (typeof m.stage1ActiveLesson !== "number") m.stage1ActiveLesson = 0;
+      if (!m.stage1LessonChecks || typeof m.stage1LessonChecks !== "object") m.stage1LessonChecks = {};
     }
     return store.modules[id];
   }
@@ -206,7 +212,7 @@
       <section class="card">
         <div class="section-header">
           <div>
-            <span class="section-kicker">Cartridge Engine v2.0 · Samsung Galaxy Tab S10 FE+</span>
+            <span class="section-kicker">Cartridge Engine v2.1 · Deep Textbook Mode · Samsung Galaxy Tab S10 FE+</span>
             <h2 class="section-title">${esc(registry.track_title)}</h2>
           </div>
           <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
@@ -251,7 +257,7 @@
             <span class="section-kicker">Start at 3.0.1 (Math Bridge) or Jump to 3.1.1 (PCA)</span>
             <h2 class="section-title">15 Track 03 Declarative Cartridges</h2>
           </div>
-          <span class="badge badge-cyan">3.0.2–3.4.3 Queued Post-Finals (Jan 22)</span>
+          <span class="badge badge-cyan">3.1.2–3.4.3 Queued Post-Finals (Jan 22)</span>
         </div>
         <div class="grid-3">
           ${registry.modules.map((m) => {
@@ -383,6 +389,264 @@
     const s3 = spec.stage3_bug_hunt || [];
     const s4 = spec.stage4_paradox_lab || {};
     const s5 = spec.stage5_checklist || [];
+    const lessons = Array.isArray(s1.lessons) ? s1.lessons : [];
+    const hasLessons = lessons.length > 0;
+    const allLessonsPassed = () => !hasLessons || lessons.every((l) => Boolean(ms.stage1LessonChecks[l.id] && ms.stage1LessonChecks[l.id].passed));
+    if (hasLessons && (ms.stage1ActiveLesson < 0 || ms.stage1ActiveLesson >= lessons.length)) {
+      ms.stage1ActiveLesson = 0;
+    }
+
+    function renderAnatomyGrid(strips) {
+      if (!strips || !strips.length) return "";
+      return `
+        <div class="anatomy-grid">
+          ${strips.map((a) => `
+            <div class="anatomy-item tone-${esc(a.tone || "cyan")}">
+              <div class="anatomy-sym">${a.sym}</div>
+              <div class="text-sm">${a.desc}</div>
+              ${a.ar ? `<div><span class="ar-chip">${esc(a.ar)}</span></div>` : ""}
+              <code class="text-xs muted">${esc(a.np)}</code>
+            </div>`).join("")}
+        </div>`;
+    }
+
+    function renderTinySteppers(steppers) {
+      if (!steppers || !steppers.length) return "";
+      return steppers.map((ts) => `
+        <div class="stepper-box" data-stepper="${esc(ts.id)}">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <div>
+              <h4 style="margin:0; font-size:0.98rem;">${esc(ts.title)}</h4>
+              <p class="text-xs muted mb-0">${ts.intro}</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-primary" data-stepper-next="${esc(ts.id)}">Reveal Next Step →</button>
+          </div>
+          ${ts.steps.map((stHtml, idx) => `<div class="step-item ${idx === 0 ? "step-done" : ""}" data-step-idx="${idx}" ${idx === 0 ? "" : "hidden"}>${stHtml}</div>`).join("")}
+        </div>
+      `).join("");
+    }
+
+    function renderStage1HeaderExtras() {
+      return `
+        ${(s1.preflight_videos && s1.preflight_videos.length) ? `
+          <div>
+            <h3 style="margin:0 0 0.5rem; font-size:1rem;">12-Minute Pre-Flight Visualizers (Plain Links — Zero Offline Bloat)</h3>
+            <div class="grid-2">
+              ${s1.preflight_videos.map((v) => `
+                <a class="video-card" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">
+                  <div>
+                    <span class="badge badge-cyan">${esc(v.duration)}</span>
+                    <div style="font-weight:700; margin-top:0.3rem;">${esc(v.title)}</div>
+                    <div class="text-xs muted">${esc(v.why)}</div>
+                  </div>
+                  <span class="btn btn-sm btn-primary" style="flex-shrink:0;">Watch ↗</span>
+                </a>
+              `).join("")}
+            </div>
+          </div>` : ""}
+        ${s1.bedside_isomorphism ? `<div class="callout callout-bedside"><strong>Bedside ↔ Tensor Isomorphism:</strong> ${s1.bedside_isomorphism}</div>` : ""}
+        ${(s1.arabic_glossary && s1.arabic_glossary.length) ? `
+          <details class="studio-drawer" ${hasLessons ? "" : "open"}>
+            <summary>Arabic Thanawiya Azharia ↔ English ML Glossary (${s1.arabic_glossary.length} Terms)</summary>
+            <div class="drawer-body">
+              <div class="table-wrap">
+                <table class="clinical-table">
+                  <thead><tr><th>Symbol</th><th>English</th><th>Arabic Secondary</th><th>NumPy</th></tr></thead>
+                  <tbody>
+                    ${s1.arabic_glossary.map((g) => `<tr><td>${g.sym}</td><td>${g.en}</td><td><span class="ar-chip">${esc(g.ar)}</span></td><td><code>${esc(g.np)}</code></td></tr>`).join("")}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>` : ""}
+      `;
+    }
+
+    function renderDeepLessonsStage1() {
+      const activeIdx = ms.stage1ActiveLesson || 0;
+      return `
+        ${renderStage1HeaderExtras()}
+        <div class="lesson-layout">
+          <div class="lesson-tablist" role="tablist" aria-label="Module Sub-Lessons">
+            ${lessons.map((ls, idx) => {
+              const passed = Boolean(ms.stage1LessonChecks[ls.id] && ms.stage1LessonChecks[ls.id].passed);
+              const unlocked = idx === 0 || Boolean(ms.stage1LessonChecks[lessons[idx - 1].id] && ms.stage1LessonChecks[lessons[idx - 1].id].passed) || ms.unlockedStage >= 2;
+              const isSelected = idx === activeIdx;
+              const icon = passed ? "✓" : (unlocked ? "Open" : "🔒");
+              return `
+                <button type="button" role="tab" class="lesson-tab ${passed ? "is-done" : ""}" data-lesson-tab="${idx}" aria-selected="${isSelected ? "true" : "false"}" ${unlocked ? "" : "disabled"}>
+                  <span><strong class="mono">${esc(ls.code || ("1." + (idx + 1)))}</strong> ${esc(ls.title)}</span>
+                  <span class="lesson-tab-status">${icon}</span>
+                </button>`;
+            }).join("")}
+          </div>
+
+          <div>
+            ${lessons.map((ls, idx) => {
+              const chk = ms.stage1LessonChecks[ls.id] || {};
+              const isSelected = idx === activeIdx;
+              const isLast = idx === lessons.length - 1;
+              const nextUnlocked = Boolean(chk.passed) || ms.unlockedStage >= 2;
+              const mc = ls.micro_check || {};
+              const mcOpts = mc.options || [];
+              const mcFb = typeof chk.chosenIndex === "number" ? (mc.feedback && mc.feedback[chk.chosenIndex]) : "";
+              const calloutToneMap = { bedside: "callout-bedside", warn: "callout-warn", danger: "callout-danger", cyan: "" };
+
+              return `
+                <div role="tabpanel" class="card-sub lesson-panel-body" data-lesson-panel="${idx}" ${isSelected ? "" : "hidden"}>
+                  <div class="lesson-header">
+                    <div>
+                      <span class="section-kicker">Sub-Lesson ${esc(ls.code || ("1." + (idx + 1)))}</span>
+                      <h3 style="margin:0.2rem 0 0; font-size:1.18rem;">${esc(ls.title)}</h3>
+                    </div>
+                    ${ls.est_minutes ? `<span class="badge badge-cyan">~${esc(ls.est_minutes)} min read + lab</span>` : ""}
+                  </div>
+
+                  ${(ls.narrative_blocks || []).map((blk) => `
+                    <div class="stack" style="gap:0.65rem;">
+                      ${blk.heading ? `<h4 class="lesson-block-title">${esc(blk.heading)}</h4>` : ""}
+                      ${(blk.paragraphs && blk.paragraphs.length) ? `<div class="lesson-prose">${blk.paragraphs.map((p) => `<p>${p}</p>`).join("")}</div>` : ""}
+                      ${blk.callout ? `<div class="callout ${calloutToneMap[blk.callout.tone] || ""}"><strong>${esc(blk.callout.title || "Clinical Note")}:</strong> ${blk.callout.text}</div>` : ""}
+                      ${renderAnatomyGrid(blk.anatomy_strips)}
+                      ${renderTinySteppers(blk.tiny_steppers)}
+                      ${(blk.worked_examples || []).map((ex) => `
+                        <div class="worked-example">
+                          <div class="worked-example-title">${esc(ex.title)}</div>
+                          ${ex.prompt ? `<p class="text-sm mb-0">${ex.prompt}</p>` : ""}
+                          ${(ex.steps || []).map((st) => `<div class="worked-step">${st}</div>`).join("")}
+                        </div>
+                      `).join("")}
+                    </div>
+                  `).join("")}
+
+                  ${ls.inline_canvas ? `<div class="card-sub" data-inline-canvas="${esc(ls.id)}"></div>` : ""}
+
+                  ${ls.inline_twin_trace ? `
+                    <div class="card-sub">
+                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                        <strong class="text-sm">Contrastive Twin-Trace</strong>
+                        <div class="seg-group">
+                          <button type="button" class="seg-btn is-active" data-tone="bug" data-itwin-btn="${esc(ls.id)}" data-itwin-mode="leaked">${esc(ls.inline_twin_trace.leaked_label || "BUGGY")}</button>
+                          <button type="button" class="seg-btn" data-tone="safe" data-itwin-btn="${esc(ls.id)}" data-itwin-mode="true">${esc(ls.inline_twin_trace.true_label || "SAFE")}</button>
+                        </div>
+                      </div>
+                      <pre class="code-block mt-2" data-itwin-code="${esc(ls.id)}">${esc(ls.inline_twin_trace.leaked_code || "")}</pre>
+                    </div>` : ""}
+
+                  ${(ls.annotated_code && ls.annotated_code.rows && ls.annotated_code.rows.length) ? `
+                    <div class="stack" style="gap:0.45rem;">
+                      <strong class="text-sm">${esc(ls.annotated_code.title || "Line-by-Line NumPy Walkthrough")}</strong>
+                      <div class="annotated-code">
+                        ${ls.annotated_code.rows.map((r) => `
+                          <div class="annotated-row">
+                            <code class="annotated-line">${esc(r.code)}</code>
+                            <span class="annotated-note">${r.note}</span>
+                          </div>
+                        `).join("")}
+                      </div>
+                    </div>` : ""}
+
+                  ${ls.runnable_demo ? `
+                    <div class="py-box">
+                      <div class="py-toolbar">
+                        <span class="text-xs mono">1-Tap Live NumPy Sandbox · ${esc(ls.runnable_demo.title || "Editable Demo")}</span>
+                        <button type="button" class="btn btn-sm btn-primary" data-demo-run="${esc(ls.id)}">▶ Run Live</button>
+                      </div>
+                      <textarea class="py-editor" spellcheck="false" data-demo-editor="${esc(ls.id)}">${esc(ls.runnable_demo.code || "")}</textarea>
+                      <pre class="py-output" data-demo-out="${esc(ls.id)}">${esc(ls.runnable_demo.takeaway || "Tap ▶ Run Live to execute in local Pyodide Web Worker...")}</pre>
+                    </div>` : ""}
+
+                  ${ls.confused_drawer ? `
+                    <details class="confused-drawer">
+                      <summary>Still Confused? Open 3-Layer Breakdown &amp; Arabic Recall Cue</summary>
+                      <div class="confused-body">
+                        <div class="layer-card">
+                          <span class="layer-tag">Layer 1 · Everyday Intuition${ls.confused_drawer.ar_cue ? " + Arabic Secondary Bridge" : ""}</span>
+                          <div>${ls.confused_drawer.layer1 || ""}</div>
+                          ${ls.confused_drawer.ar_cue ? `<div class="mt-1"><span class="ar-chip">${esc(ls.confused_drawer.ar_cue)}</span></div>` : ""}
+                        </div>
+                        <div class="layer-card layer-2">
+                          <span class="layer-tag">Layer 2 · Tiny-Numbers Breakdown</span>
+                          <div>${ls.confused_drawer.layer2 || ""}</div>
+                        </div>
+                        <div class="layer-card layer-3">
+                          <span class="layer-tag">Layer 3 · Formal Mathematical Rule</span>
+                          <div>${ls.confused_drawer.layer3 || ""}</div>
+                        </div>
+                        <div style="display:flex; justify-content:flex-end;">
+                          <button type="button" class="btn btn-sm btn-ghost" data-copy-ask="${esc(ls.id)}">Copy Exact Context for Deep Ask (Optional)</button>
+                        </div>
+                      </div>
+                    </details>` : ""}
+
+                  ${mc.prompt ? `
+                    <div class="micro-check" data-mc-box="${esc(ls.id)}">
+                      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                        <span class="badge badge-live">15-Sec Micro-Check · Required to Unlock Next Lesson</span>
+                        <span class="text-xs mono muted" data-mc-status="${esc(ls.id)}">${chk.passed ? "Passed ✓" : "Tap 1 answer"}</span>
+                      </div>
+                      <div class="text-sm"><strong>${mc.prompt}</strong></div>
+                      <div class="mc-options">
+                        ${mcOpts.map((opt, oi) => {
+                          let cls = "";
+                          if (typeof chk.chosenIndex === "number" && chk.chosenIndex === oi) {
+                            cls = oi === mc.correct_index ? "is-correct" : "is-wrong";
+                          }
+                          return `<button type="button" class="mc-opt ${cls}" data-mc-lesson="${esc(ls.id)}" data-mc-idx="${oi}">${opt}</button>`;
+                        }).join("")}
+                      </div>
+                      <div class="callout ${chk.passed ? "callout-bedside" : "callout-warn"}" data-mc-fb="${esc(ls.id)}" ${mcFb ? "" : "hidden"}>${mcFb || ""}</div>
+                    </div>` : ""}
+
+                  <div class="lesson-nav-bar">
+                    <button type="button" class="btn btn-sm btn-ghost" data-lesson-prev="${idx}" ${idx === 0 ? "disabled" : ""}>← Previous Sub-Lesson</button>
+                    ${isLast
+                      ? `<button type="button" id="s1-unlock-btn" class="btn btn-primary" ${nextUnlocked ? "" : "disabled"}>Complete Stage 1 &amp; Unlock Stage 2 (S Pen) →</button>`
+                      : `<button type="button" class="btn btn-primary" data-lesson-next="${idx}" ${nextUnlocked ? "" : "disabled"}>Next Sub-Lesson →</button>`}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+        <span id="s1-msg" class="text-sm muted">${allLessonsPassed() ? "All sub-lessons cleared! Tap above or unlock Stage 2." : "Clear each sub-lesson's 15-sec micro-check to unlock the next section and Stage 2."}</span>
+      `;
+    }
+
+    function renderLegacyV2Stage1() {
+      return `
+        ${renderStage1HeaderExtras()}
+        ${renderAnatomyGrid(s1.anatomy_strips)}
+        ${renderTinySteppers(s1.tiny_steppers)}
+        <div class="grid-2 grid-2-wide">
+          <div class="card-sub" id="canvas-widget-host"></div>
+          <div class="stack" style="gap:0.85rem;">
+            <div class="card-sub">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+                <strong class="text-sm">Contrastive Twin-Trace</strong>
+                <div class="seg-group">
+                  <button type="button" class="seg-btn is-active" data-tone="bug" data-twin="leaked">${esc((s1.twin_trace || {}).leaked_label || "LEAKED")}</button>
+                  <button type="button" class="seg-btn" data-tone="safe" data-twin="true">${esc((s1.twin_trace || {}).true_label || "TRUE")}</button>
+                </div>
+              </div>
+              <pre id="twin-code-box" class="code-block mt-2"></pre>
+            </div>
+            ${s1.api_2026_override ? `<div class="callout callout-warn"><strong>2026 Production API Override:</strong> ${esc(s1.api_2026_override)}</div>` : ""}
+            ${(s1.top_confusions && s1.top_confusions.length) ? `
+              <details class="studio-drawer">
+                <summary>Top Thesis-Advisor Confusions (${s1.top_confusions.length})</summary>
+                <div class="drawer-body stack" style="gap:0.55rem;">
+                  ${s1.top_confusions.map((c) => `<div class="text-sm"><strong>Q: ${esc(c.q)}</strong><br><span class="muted">A: ${esc(c.a)}</span></div>`).join("")}
+                </div>
+              </details>` : ""}
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
+          <button type="button" id="s1-unlock-btn" class="btn btn-primary">Confirm Interactive Intuition &amp; Unlock Stage 2 →</button>
+          <span id="s1-msg" class="text-sm muted">Interact with the slider/stepper/Twin-Trace above, then unlock Stage 2.</span>
+        </div>
+      `;
+    }
 
     root.innerHTML = `
       <!-- Header & Sticky Stage Progress Rail -->
@@ -451,95 +715,7 @@
         </div>
         <div class="stage-lock-banner" data-lock-banner="1">🔒 Locked — Complete and commit all Gate 0 closed-book recall prompts above to open Stage 1.</div>
         <div data-stage-body="1" hidden class="stack">
-          ${(s1.preflight_videos && s1.preflight_videos.length) ? `
-            <div>
-              <h3 style="margin:0 0 0.5rem; font-size:1rem;">12-Minute Pre-Flight Visualizers (Plain Links — Zero Offline Bloat)</h3>
-              <div class="grid-2">
-                ${s1.preflight_videos.map((v) => `
-                  <a class="video-card" href="${esc(v.url)}" target="_blank" rel="noopener noreferrer">
-                    <div>
-                      <span class="badge badge-cyan">${esc(v.duration)}</span>
-                      <div style="font-weight:700; margin-top:0.3rem;">${esc(v.title)}</div>
-                      <div class="text-xs muted">${esc(v.why)}</div>
-                    </div>
-                    <span class="btn btn-sm btn-primary" style="flex-shrink:0;">Watch ↗</span>
-                  </a>
-                `).join("")}
-              </div>
-            </div>` : ""}
-
-          ${s1.bedside_isomorphism ? `<div class="callout callout-bedside"><strong>Bedside ↔ Tensor Isomorphism:</strong> ${esc(s1.bedside_isomorphism)}</div>` : ""}
-
-          ${(s1.arabic_glossary && s1.arabic_glossary.length) ? `
-            <div>
-              <h3 style="margin:0 0 0.5rem; font-size:1rem;">Arabic Thanawiya Azharia ↔ English ML Glossary</h3>
-              <div class="table-wrap">
-                <table class="clinical-table">
-                  <thead><tr><th>Symbol</th><th>English</th><th>Arabic Secondary</th><th>NumPy</th></tr></thead>
-                  <tbody>
-                    ${s1.arabic_glossary.map((g) => `<tr><td>${g.sym}</td><td>${esc(g.en)}</td><td><span class="ar-chip">${esc(g.ar)}</span></td><td><code>${esc(g.np)}</code></td></tr>`).join("")}
-                  </tbody>
-                </table>
-              </div>
-            </div>` : ""}
-
-          ${(s1.anatomy_strips && s1.anatomy_strips.length) ? `
-            <div>
-              <h3 style="margin:0 0 0.5rem; font-size:1rem;">Equation Anatomy Strip</h3>
-              <div class="anatomy-grid">
-                ${s1.anatomy_strips.map((a) => `
-                  <div class="anatomy-item tone-${esc(a.tone || "cyan")}">
-                    <div class="anatomy-sym">${a.sym}</div>
-                    <div class="text-sm">${esc(a.desc)}</div>
-                    ${a.ar ? `<div><span class="ar-chip">${esc(a.ar)}</span></div>` : ""}
-                    <code class="text-xs muted">${esc(a.np)}</code>
-                  </div>`).join("")}
-              </div>
-            </div>` : ""}
-
-          ${(s1.tiny_steppers || []).map((ts) => `
-            <div class="stepper-box" data-stepper="${esc(ts.id)}">
-              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-                <div>
-                  <h3 style="margin:0; font-size:1rem;">${esc(ts.title)}</h3>
-                  <p class="text-xs muted mb-0">${esc(ts.intro)}</p>
-                </div>
-                <button type="button" class="btn btn-sm btn-primary" data-stepper-next="${esc(ts.id)}">Reveal Next Step →</button>
-              </div>
-              ${ts.steps.map((stHtml, idx) => `<div class="step-item ${idx === 0 ? "step-done" : ""}" data-step-idx="${idx}" ${idx === 0 ? "" : "hidden"}>${stHtml}</div>`).join("")}
-            </div>
-          `).join("")}
-
-          <div class="grid-2 grid-2-wide">
-            <div class="card-sub" id="canvas-widget-host"></div>
-            <div class="stack" style="gap:0.85rem;">
-              <div class="card-sub">
-                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-                  <strong class="text-sm">Contrastive Twin-Trace</strong>
-                  <div class="seg-group">
-                    <button type="button" class="seg-btn is-active" data-tone="bug" data-twin="leaked">${esc((s1.twin_trace || {}).leaked_label || "LEAKED")}</button>
-                    <button type="button" class="seg-btn" data-tone="safe" data-twin="true">${esc((s1.twin_trace || {}).true_label || "TRUE")}</button>
-                  </div>
-                </div>
-                <pre id="twin-code-box" class="code-block mt-2"></pre>
-              </div>
-
-              ${s1.api_2026_override ? `<div class="callout callout-warn"><strong>2026 Production API Override:</strong> ${esc(s1.api_2026_override)}</div>` : ""}
-
-              ${(s1.top_confusions && s1.top_confusions.length) ? `
-                <details class="studio-drawer">
-                  <summary>Top Thesis-Advisor Confusions (${s1.top_confusions.length})</summary>
-                  <div class="drawer-body stack" style="gap:0.55rem;">
-                    ${s1.top_confusions.map((c) => `<div class="text-sm"><strong>Q: ${esc(c.q)}</strong><br><span class="muted">A: ${esc(c.a)}</span></div>`).join("")}
-                  </div>
-                </details>` : ""}
-            </div>
-          </div>
-
-          <div style="display:flex; align-items:center; gap:0.75rem; flex-wrap:wrap;">
-            <button type="button" id="s1-unlock-btn" class="btn btn-primary">Confirm Interactive Intuition &amp; Unlock Stage 2 →</button>
-            <span id="s1-msg" class="text-sm muted">Interact with the slider/stepper/Twin-Trace above, then unlock Stage 2.</span>
-          </div>
+          ${hasLessons ? renderDeepLessonsStage1() : renderLegacyV2Stage1()}
         </div>
       </section>
 
@@ -739,6 +915,17 @@
         pill.classList.toggle("is-unlocked", ms.unlockedStage === idx);
       });
 
+      if (ms.unlockedStage >= 1) {
+        if (hasLessons) {
+          const activePanel = root.querySelector(`[data-lesson-panel="${ms.stage1ActiveLesson}"]`);
+          const canvasHost = activePanel && activePanel.querySelector("[data-inline-canvas]");
+          if (canvasHost && typeof canvasHost._studioRedraw === "function") canvasHost._studioRedraw();
+        } else {
+          const legacyHost = document.getElementById("canvas-widget-host");
+          if (legacyHost && typeof legacyHost._studioRedraw === "function") legacyHost._studioRedraw();
+        }
+      }
+
       if (ms.unlockedStage >= 2 && !spenController) {
         spenController = window.SPenCanvas.attach(
           document.getElementById("spen-stage2-canvas"),
@@ -778,6 +965,7 @@
           id: q.id,
           learner_response: ms.gate0Answers[q.id] || ""
         })),
+        stage1_lessons_passed: hasLessons ? lessons.filter((l) => ms.stage1LessonChecks[l.id] && ms.stage1LessonChecks[l.id].passed).length : 1,
         stage2_math_attempts: ms.stage2Attempts || 1,
         stage3_eipe_diagnoses: s3.map((b) => ({
           id: b.id,
@@ -817,7 +1005,7 @@
       syncStageLocks();
     });
 
-    // Wire Stage 1 Steppers, Canvas & Twin-Trace
+    // Wire Stage 1 Steppers (shared by v2.0 and v2.1)
     root.querySelectorAll("[data-stepper-next]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const box = btn.closest("[data-stepper]");
@@ -833,24 +1021,185 @@
       });
     });
 
-    if (s1.canvas_widget) {
-      window.StudioCanvasWidgets.mount(document.getElementById("canvas-widget-host"), s1.canvas_widget, () => {
-        ms.stage1Interacted = true;
+    if (hasLessons) {
+      function selectLesson(idx) {
+        if (idx < 0 || idx >= lessons.length) return;
+        ms.stage1ActiveLesson = idx;
         saveStore();
-      });
-    }
+        root.querySelectorAll("[data-lesson-tab]").forEach((t) => {
+          const ti = Number(t.getAttribute("data-lesson-tab"));
+          t.setAttribute("aria-selected", ti === idx ? "true" : "false");
+          if (ti === idx) t.scrollIntoView({ block: "nearest", inline: "nearest" });
+        });
+        root.querySelectorAll("[data-lesson-panel]").forEach((p) => {
+          const pi = Number(p.getAttribute("data-lesson-panel"));
+          p.hidden = pi !== idx;
+          if (pi === idx) {
+            renderMath(p);
+            const ch = p.querySelector("[data-inline-canvas]");
+            if (ch && typeof ch._studioRedraw === "function") ch._studioRedraw();
+          }
+        });
+        const stage1Card = document.getElementById("stage-1");
+        if (stage1Card) stage1Card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
 
-    const twinBox = document.getElementById("twin-code-box");
-    function setTwin(mode) {
-      const tt = s1.twin_trace || {};
-      if (twinBox) twinBox.textContent = mode === "true" ? (tt.true_code || "") : (tt.leaked_code || "");
-      root.querySelectorAll("[data-twin]").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-twin") === mode));
-      if (mode === "true") { ms.stage1Interacted = true; saveStore(); }
+      function syncLessonUnlockUI() {
+        root.querySelectorAll("[data-lesson-tab]").forEach((t) => {
+          const ti = Number(t.getAttribute("data-lesson-tab"));
+          const ls = lessons[ti];
+          const passed = Boolean(ms.stage1LessonChecks[ls.id] && ms.stage1LessonChecks[ls.id].passed);
+          const unlocked = ti === 0 || Boolean(ms.stage1LessonChecks[lessons[ti - 1].id] && ms.stage1LessonChecks[lessons[ti - 1].id].passed) || ms.unlockedStage >= 2;
+          t.disabled = !unlocked;
+          t.classList.toggle("is-done", passed);
+          const st = t.querySelector(".lesson-tab-status");
+          if (st) st.textContent = passed ? "✓" : (unlocked ? "Open" : "🔒");
+        });
+        const s1Btn = document.getElementById("s1-unlock-btn");
+        if (s1Btn) s1Btn.disabled = !(allLessonsPassed() || ms.unlockedStage >= 2);
+      }
+
+      root.querySelectorAll("[data-lesson-tab]").forEach((tab) => {
+        tab.addEventListener("click", () => {
+          if (tab.disabled) return;
+          selectLesson(Number(tab.getAttribute("data-lesson-tab")));
+        });
+      });
+
+      root.querySelectorAll("[data-lesson-prev]").forEach((b) => {
+        b.addEventListener("click", () => selectLesson(Number(b.getAttribute("data-lesson-prev")) - 1));
+      });
+      root.querySelectorAll("[data-lesson-next]").forEach((b) => {
+        b.addEventListener("click", () => selectLesson(Number(b.getAttribute("data-lesson-next")) + 1));
+      });
+
+      lessons.forEach((ls) => {
+        if (ls.inline_canvas) {
+          const host = root.querySelector(`[data-inline-canvas="${ls.id}"]`);
+          if (host) {
+            window.StudioCanvasWidgets.mount(host, ls.inline_canvas, () => {
+              ms.stage1Interacted = true;
+              saveStore();
+            });
+          }
+        }
+        if (ls.inline_twin_trace) {
+          root.querySelectorAll(`[data-itwin-btn="${ls.id}"]`).forEach((btn) => {
+            btn.addEventListener("click", () => {
+              const mode = btn.getAttribute("data-itwin-mode");
+              const box = root.querySelector(`[data-itwin-code="${ls.id}"]`);
+              if (box) box.textContent = mode === "true" ? (ls.inline_twin_trace.true_code || "") : (ls.inline_twin_trace.leaked_code || "");
+              root.querySelectorAll(`[data-itwin-btn="${ls.id}"]`).forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-itwin-mode") === mode));
+              ms.stage1Interacted = true;
+              saveStore();
+            });
+          });
+        }
+      });
+
+      root.querySelectorAll("[data-demo-run]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-demo-run");
+          const ed = root.querySelector(`[data-demo-editor="${id}"]`);
+          const out = root.querySelector(`[data-demo-out="${id}"]`);
+          if (!ed || !out) return;
+          out.style.color = "var(--cyan)";
+          out.textContent = "Executing in Pyodide Web Worker...";
+          const res = await runInPyodideWorker(ed.value, "", () => {
+            out.textContent = "Booting Pyodide + NumPy Web Worker (~2-4s first run)...";
+          });
+          out.style.color = res.ok ? "var(--emerald)" : "var(--rose)";
+          out.textContent = res.ok
+            ? `${res.stdout || "(executed cleanly)"}\n[${res.elapsedMs} ms — Web Worker]`
+            : `${res.stdout || ""}\n${res.stderr || "Execution error"}`;
+          ms.stage1Interacted = true;
+          saveStore();
+        });
+      });
+
+      root.querySelectorAll("[data-copy-ask]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const id = btn.getAttribute("data-copy-ask");
+          const ls = lessons.find((x) => x.id === id);
+          if (!ls) return;
+          const txt = `Module ${spec.module_id} — Sub-Lesson ${ls.code}: ${ls.title}\nQuestion: Explain why step [describe what puzzled you] works intuitively using clinical examples and tiny 2x2 numbers.`;
+          try {
+            await navigator.clipboard.writeText(txt);
+            const prev = btn.textContent;
+            btn.textContent = "Copied Context ✓";
+            setTimeout(() => { btn.textContent = prev; }, 1800);
+          } catch {}
+        });
+      });
+
+      root.querySelectorAll("[data-mc-lesson]").forEach((optBtn) => {
+        optBtn.addEventListener("click", () => {
+          const id = optBtn.getAttribute("data-mc-lesson");
+          const chosen = Number(optBtn.getAttribute("data-mc-idx"));
+          const idx = lessons.findIndex((x) => x.id === id);
+          const ls = lessons[idx];
+          if (!ls || !ls.micro_check) return;
+          const mc = ls.micro_check;
+          const isRight = chosen === mc.correct_index;
+
+          root.querySelectorAll(`[data-mc-lesson="${id}"]`).forEach((b) => {
+            const bi = Number(b.getAttribute("data-mc-idx"));
+            b.classList.remove("is-correct", "is-wrong");
+            if (bi === chosen) b.classList.add(isRight ? "is-correct" : "is-wrong");
+          });
+
+          const fb = root.querySelector(`[data-mc-fb="${id}"]`);
+          if (fb) {
+            fb.hidden = false;
+            fb.className = `callout ${isRight ? "callout-bedside" : "callout-danger"}`;
+            fb.innerHTML = (mc.feedback && mc.feedback[chosen]) || (isRight ? "Correct!" : "Review the step above and try again.");
+            renderMath(fb);
+          }
+
+          const st = root.querySelector(`[data-mc-status="${id}"]`);
+          if (st) st.textContent = isRight ? "Passed ✓" : "Re-check & try again";
+
+          if (isRight) {
+            ms.stage1LessonChecks[id] = { passed: true, chosenIndex: chosen };
+            ms.stage1Interacted = true;
+            const nextBtn = root.querySelector(`[data-lesson-next="${idx}"]`);
+            if (nextBtn) nextBtn.disabled = false;
+            syncLessonUnlockUI();
+            saveStore();
+            updateReceiptBox();
+          }
+        });
+      });
+
+      syncLessonUnlockUI();
+    } else {
+      if (s1.canvas_widget) {
+        window.StudioCanvasWidgets.mount(document.getElementById("canvas-widget-host"), s1.canvas_widget, () => {
+          ms.stage1Interacted = true;
+          saveStore();
+        });
+      }
+
+      const twinBox = document.getElementById("twin-code-box");
+      function setTwin(mode) {
+        const tt = s1.twin_trace || {};
+        if (twinBox) twinBox.textContent = mode === "true" ? (tt.true_code || "") : (tt.leaked_code || "");
+        root.querySelectorAll("[data-twin]").forEach((b) => b.classList.toggle("is-active", b.getAttribute("data-twin") === mode));
+        if (mode === "true") { ms.stage1Interacted = true; saveStore(); }
+      }
+      setTwin("leaked");
+      root.querySelectorAll("[data-twin]").forEach((b) => b.addEventListener("click", () => setTwin(b.getAttribute("data-twin"))));
     }
-    setTwin("leaked");
-    root.querySelectorAll("[data-twin]").forEach((b) => b.addEventListener("click", () => setTwin(b.getAttribute("data-twin"))));
 
     document.getElementById("s1-unlock-btn").addEventListener("click", () => {
+      if (hasLessons && !allLessonsPassed() && ms.unlockedStage < 2) {
+        const msg = document.getElementById("s1-msg");
+        if (msg) {
+          msg.style.color = "var(--rose)";
+          msg.textContent = "Pass every sub-lesson 15-sec micro-check first to unlock Stage 2.";
+        }
+        return;
+      }
       if (ms.unlockedStage < 2) ms.unlockedStage = 2;
       saveStore();
       document.getElementById("s1-msg").style.color = "var(--emerald)";
