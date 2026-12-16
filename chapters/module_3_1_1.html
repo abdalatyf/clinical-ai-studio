@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#090D16" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Module 3.1.1 — Applied Linear Algebra, Covariance &amp; Clinical PCA</title>
+  <link rel="manifest" href="../manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="../assets/icons/icon-192.svg" />
+  <link rel="stylesheet" href="../assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="../assets/css/studio.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-row">
+        <a href="../index.html" class="btn btn-sm btn-ghost" aria-label="Back to Studio Hub">← Hub</a>
+        <div>
+          <h1 class="brand-title">Module 3.1.1: Applied Linear Algebra, Covariance &amp; Clinical PCA</h1>
+          <p class="brand-sub">Deisenroth MML Ch. 4 &amp; 10 · Géron Ch. 7 · Bruce Ch. 7 · Parallel Scenario: Rheumatology &amp; ICU Biomarkers</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="offline-cache-status" class="badge badge-cyan">Local KaTeX + Pyodide NumPy</span>
+        <span id="chapter-score-badge" class="badge badge-amber">Checkpoints: 0 / 5</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container stack">
+    <!-- Quick Jump Pill Strip -->
+    <nav class="pill-strip" aria-label="Chapter Sections">
+      <a class="pill-link" href="#sec-0">0. Cold Recall Warmup</a>
+      <a class="pill-link" href="#sec-1">1. Live Clinical PCA Lab</a>
+      <a class="pill-link" href="#sec-2">2. 2×2 Gate + S Pen + 12-Line Core</a>
+      <a class="pill-link" href="#sec-3">3. Contrastive Twin-Trace</a>
+      <a class="pill-link" href="#sec-4">4. Tap-the-Bug + Paradox Lab</a>
+      <a class="pill-link" href="#sec-5">5. SPEC &amp; Oral Grill Receipt</a>
+    </nav>
+
+    <!-- SECTION 0: TURN-1 COLD RECALL WARMUP -->
+    <section id="sec-0" class="card">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">Section 0 · Rule 6: 2-Min Turn-1 Retrieval</span>
+          <h2 class="section-title">Cold Recall Warmup (Track 02 Foundations Before Linear Algebra)</h2>
+        </div>
+        <span class="badge badge-cyan">Answer in head before tapping Reveal</span>
+      </div>
+
+      <div class="grid-2">
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge badge-amber">Recall 1 · Track 02 EHR SQL</span>
+            <button class="btn btn-sm btn-ghost pin-btn" type="button"
+              data-pin-id="m311-recall-lead"
+              data-pin-module="Track 02 → 3.1.1"
+              data-pin-title="LEAD() Before Death Exclusion"
+              data-pin-summary="Filtering out hospital_expire_flag = 1 before LEAD(admittime) turns alive Stay #1 -> Death Stay #2 -> Readmission Stay #3 into a false direct Stay #1 -> Stay #3 link.">☆ Pin Invariant</button>
+          </div>
+          <p class="mt-2"><strong>Question:</strong> In a 30-day readmission query, if Patient #402 dies during Stay #2 and survives Stay #1 and #3 (wait—or Stay #1 → Stay #2 [discharge alive] → Stay #3 [inpatient death] vs. filtering <code>WHERE hospital_expire_flag = 0</code> <em>before</em> <code>LEAD(admittime)</code>), what silent bug hits if you drop deaths before windowing?</p>
+          <button class="btn btn-sm btn-emerald toggle-reveal" type="button" data-target="recall-a1" data-recall-key="r1">Reveal &amp; Verify</button>
+          <div id="recall-a1" hidden="until-found">
+            <div class="reveal-inner text-sm">
+              <strong>Answer:</strong> Dropping a terminal row <em>before</em> <code>LEAD()</code> stitches the prior surviving discharge to a subsequent unrelated record (or corrupts censor gaps). Always compute <code>LEAD()</code> over the complete ordered timeline first, then exclude ineligible index discharges afterwards.
+            </div>
+          </div>
+        </article>
+
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge badge-amber">Recall 2 · Track 02 Biostats</span>
+            <button class="btn btn-sm btn-ghost pin-btn" type="button"
+              data-pin-id="m311-recall-ddof"
+              data-pin-module="Track 02 → 3.1.1"
+              data-pin-title="Sample Variance ddof=1 vs. NumPy Default ddof=0"
+              data-pin-summary="np.std(x) and np.var(x) default to ddof=0 (population ML N), whereas sample covariance C = (Z^T Z)/(n-1) and scipy.stats/pandas use ddof=1.">☆ Pin Invariant</button>
+          </div>
+          <p class="mt-2"><strong>Question:</strong> What is the difference between <code>np.std(x)</code> and <code>pd.Series(x).std()</code> on a small 12-patient cohort, and how does that connect directly to the sample covariance matrix $C = \frac{1}{n-1} Z^\top Z$?</p>
+          <button class="btn btn-sm btn-emerald toggle-reveal" type="button" data-target="recall-a2" data-recall-key="r2">Reveal &amp; Verify</button>
+          <div id="recall-a2" hidden="until-found">
+            <div class="reveal-inner text-sm">
+              <strong>Answer:</strong> NumPy defaults to <code>ddof=0</code> ($\div n$), while Pandas, SciPy, and unbiased sample covariance use <code>ddof=1</code> ($\div (n-1)$, Bessel's correction). Mixing <code>np.std</code> ($n$) with sample covariance ($n-1$) creates subtle variance mismatches!
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 1: LIVE CLINICAL PCA SIMULATOR -->
+    <section id="sec-1" class="card">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">Section 1 · Interactive Physics Simulator</span>
+          <h2 class="section-title">Vector Geometry, Cosine Similarity &amp; The Unscaled Biomarker Trap</h2>
+        </div>
+        <button class="btn btn-sm btn-ghost pin-btn" type="button"
+          data-pin-id="m311-scale-invariance"
+          data-pin-module="Module 3.1.1"
+          data-pin-title="Standardize Before Clinical PCA (Train-Only Z-Score)"
+          data-pin-summary="Raw lab panels mix Platelets (~250,000/µL) and Creatinine (~1.2 mg/dL). Without train-fold z-scoring, covariance is dominated 10^10x by Platelet unit variance, locking PC1 onto noise.">☆ Pin Invariant</button>
+      </div>
+
+      <div class="grid-2 grid-2-wide">
+        <!-- Left Column: Live Canvas + Controls -->
+        <div class="stack" style="gap:0.85rem;">
+          <div class="seg-group" role="group" aria-label="PCA Scaling Presets">
+            <button id="preset-raw" class="seg-btn is-active" type="button" data-tone="bug">1. Raw Units Trap (Platelets 1000×)</button>
+            <button id="preset-zscore" class="seg-btn" type="button" data-tone="safe">2. Train Z-Scored (True Physiology)</button>
+          </div>
+
+          <div class="canvas-box">
+            <canvas id="pca-canvas" class="sim-canvas" aria-label="Interactive Clinical PCA scatter plot with PC1 and PC2 eigenvectors"></canvas>
+          </div>
+
+          <div class="grid-2" style="gap:0.7rem;">
+            <div class="slider-row">
+              <label class="slider-label" for="slider-scale">
+                <span>Platelet Scale Inflation</span>
+                <code id="lbl-scale">1000× (Raw /µL trap)</code>
+              </label>
+              <input id="slider-scale" type="range" min="1" max="1000" step="1" value="1000" />
+            </div>
+            <div class="slider-row">
+              <label class="slider-label" for="slider-corr">
+                <span>True Biomarker Correlation $r$</span>
+                <code id="lbl-corr">0.68</code>
+              </label>
+              <input id="slider-corr" type="range" min="-0.85" max="0.85" step="0.01" value="0.68" />
+            </div>
+          </div>
+
+          <!-- Live Explained Variance Bars -->
+          <div class="card-sub">
+            <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:700;">
+              <span>PC1 Explained Variance ($\lambda_1 / \sum \lambda$)</span>
+              <code id="pc1-ratio-txt" style="color:var(--rose);">99.98% (Unit Illusion!)</code>
+            </div>
+            <div class="bar-track mt-1"><div id="pc1-bar" class="bar-fill bar-fill-rose" style="width:99.98%;"></div></div>
+
+            <div style="display:flex; justify-content:space-between; font-size:0.84rem; font-weight:700; margin-top:0.65rem;">
+              <span>PC2 Explained Variance ($\lambda_2 / \sum \lambda$)</span>
+              <code id="pc2-ratio-txt">0.02%</code>
+            </div>
+            <div class="bar-track mt-1"><div id="pc2-bar" class="bar-fill" style="width:0.02%;"></div></div>
+
+            <p id="pca-diagnosis-msg" class="text-xs muted mt-2 mb-0">
+              In visual space, raw <code>Platelets</code> crush <code>Creatinine</code> into a flat ribbon. <code>PC1</code> points almost purely horizontal (Angle = <code>0.0°</code>) even though true clinical severity moves diagonally ($r = 0.68$).
+            </p>
+          </div>
+        </div>
+
+        <!-- Right Column: KaTeX Math + Live Matrix + Bedside Isomorphism -->
+        <div class="stack" style="gap:0.9rem;">
+          <div class="card-sub">
+            <h3 style="margin:0 0 0.45rem; font-size:1rem;">1. Dot Product, Cosine Similarity &amp; Covariance</h3>
+            <p class="text-sm muted">For two centered, standardized patient lab vectors $\boldsymbol{x}_a, \boldsymbol{x}_b \in \mathbb{R}^D$:</p>
+            $$\cos(\theta) = \frac{\boldsymbol{x}_a^\top \boldsymbol{x}_b}{\|\boldsymbol{x}_a\|_2 \, \|\boldsymbol{x}_b\|_2}, \qquad C = \frac{1}{n - 1} Z^\top Z \in \mathbb{R}^{D \times D}$$
+            <ul class="text-sm" style="margin:0.5rem 0 0; padding-left:1.2rem;">
+              <li><strong>Euclidean vs. Cosine:</strong> Euclidean distance separates a <em>mildly</em> vs. <em>severely</em> inflamed lupus flare; <strong>cosine similarity</strong> measures whether two patients share the same <em>proportional biomarker pattern</em> (requires zero-norm guard!).</li>
+              <li><strong>Why Standardize First ($Z_{ij} = \frac{X_{ij} - \mu_{j,\text{train}}}{\sigma_{j,\text{train}}}$):</strong> PCA maximizes projected variance $\boldsymbol{v}^\top C \boldsymbol{v}$. Variance scales as $\text{unit}^2$ — Platelets ($\sigma \approx 80{,}000$) carry $10^{10}\times$ raw variance over Creatinine ($\sigma \approx 0.8$).</li>
+            </ul>
+          </div>
+
+          <!-- Live 2x2 Covariance Readout -->
+          <div class="card-sub">
+            <h3 style="margin:0 0 0.45rem; font-size:0.95rem;">Live $2 \times 2$ Sample Covariance Matrix $C$</h3>
+            <div class="table-wrap">
+              <table class="clinical-table" aria-label="Live Covariance Matrix">
+                <thead>
+                  <tr>
+                    <th>Feature</th>
+                    <th>Platelets (scaled)</th>
+                    <th>Creatinine (z)</th>
+                    <th>Eigenvalue $\lambda_k$</th>
+                  </tr>
+                </thead>
+                <tbody id="cov-matrix-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Bedside <-> Tensor Isomorphism -->
+          <div class="callout callout-bedside">
+            <strong>Bedside ↔ Tensor Isomorphism:</strong><br>
+            Judging disease progression by raw lab numbers (`250,000` Platelets vs `1.8` Creatinine) is like panicking over a `10-point` Platelet drift while ignoring a `2.0 mg/dL` Creatinine jump. Standardization converts every biomarker into <strong>Standard Deviations from Healthy Baseline</strong> — identical to how clinicians interpret lab flags (`ULN` multiples) before combining organ systems.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: 2x2 ACTIVE MATH FRICTION + S PEN PAD + 12-LINE CORE -->
+    <section id="sec-2" class="card">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">Section 2 · Rules 1 &amp; 7: Active Math Friction Before Code</span>
+          <h2 class="section-title">Eigendecomposition, SVD, S Pen Scratchpad &amp; The 12-Line Core</h2>
+        </div>
+        <button class="btn btn-sm btn-ghost pin-btn" type="button"
+          data-pin-id="m311-eigh-reverse"
+          data-pin-module="Module 3.1.1"
+          data-pin-title="np.linalg.eigh Returns ASCENDING Eigenvalues"
+          data-pin-summary="Always reverse eigvals[::-1] and eigvecs[:, ::-1] after np.linalg.eigh(C), because NumPy sorts smallest-to-largest by default — or use np.linalg.svd(Z_train, full_matrices=False).">☆ Pin Invariant</button>
+      </div>
+
+      <div class="grid-2">
+        <!-- Left: 2x2 Math Gate -->
+        <div class="stack" style="gap:0.9rem;">
+          <div class="card-sub">
+            <h3 style="margin:0 0 0.4rem; font-size:1rem;">2-Minute Numeric Prediction Gate (No Hand-Waving)</h3>
+            <p class="text-sm">Suppose train-standardized lupus labs yield symmetric covariance $C = \begin{bmatrix} 1.0 &amp; 0.6 \\ 0.6 &amp; 1.0 \end{bmatrix}$ (and test $C_{\text{diag}} = \begin{bmatrix} 4 &amp; 0 \\ 0 &amp; 1 \end{bmatrix}$).</p>
+            <ol class="text-sm" style="padding-left:1.25rem; margin:0.4rem 0 0.7rem;">
+              <li>For $C = \begin{bmatrix} 1 &amp; 0.6 \\ 0.6 &amp; 1 \end{bmatrix}$ along $\boldsymbol{v}_1 = \frac{1}{\sqrt{2}}[1, 1]^\top$ and $\boldsymbol{v}_2 = \frac{1}{\sqrt{2}}[1, -1]^\top$, compute $C\boldsymbol{v}_1$ to find $\lambda_1, \lambda_2$.</li>
+              <li>Wait: if you pass $C_{\text{diag}} = \begin{bmatrix} 4 &amp; 0 \\ 0 &amp; 1 \end{bmatrix}$ into <code>evals, evecs = np.linalg.eigh(C_diag)</code> and slice <code>evecs[:, :1]</code> <strong>without sorting</strong>, which variance eigenvalue does your projection capture?</li>
+            </ol>
+
+            <div class="seg-group" id="math-gate-choices" role="group" aria-label="Math Gate Answer Choices">
+              <button class="seg-btn" type="button" data-mg-choice="wrong1">A) $\lambda_1 = 4.0$, top axis $(80\%)$ variance</button>
+              <button class="seg-btn" type="button" data-mg-choice="correct">B) $\lambda_2 = 1.0$, smallest noise axis $(20\%)$!</button>
+              <button class="seg-btn" type="button" data-mg-choice="wrong2">C) Raises ValueError unless sorted</button>
+            </div>
+            <p id="math-gate-feedback" class="text-sm mt-2 mb-0 muted">Use the S Pen pad on the right to multiply $C\boldsymbol{v}_1$, then select your answer above to unlock the SVD &amp; 12-line NumPy core.</p>
+          </div>
+
+          <!-- Revealed Math + SVD Connection -->
+          <div id="core-reveal-box" class="card-sub" style="border-color:rgba(52,211,153,0.4);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <h3 style="margin:0; font-size:0.98rem;">The 12-Line Production-Safe <code>pca_fit_transform_core</code></h3>
+              <span class="badge badge-live" id="core-lock-badge">Unlocked Interactive Runner</span>
+            </div>
+            <p class="text-xs muted mt-1">SVD equivalence: centered $Z_{\text{train}} = U \Sigma V^\top \implies C = \frac{1}{n-1} V \Sigma^2 V^\top$, so right singular vectors $V^\top$ equal eigenvectors of $C$ (unique up to $\pm 1$ sign flips, and SVD avoids forming $Z^\top Z$ which squares condition number $\kappa(Z)^2$).</p>
+
+            <div class="py-box mt-2">
+              <div class="py-toolbar">
+                <span class="text-xs mono" id="py-status-core">Ready — Local Pyodide + NumPy WASM</span>
+                <button id="run-core-py" class="btn btn-sm btn-primary" type="button">▶ Run Real NumPy on Tablet</button>
+              </div>
+              <textarea id="code-core-py" class="py-editor" spellcheck="false" aria-label="12-line PCA core Python editor">import numpy as np
+
+def pca_fit_transform_core(X_train: np.ndarray, X_val: np.ndarray, k: int):
+    mu = X_train.mean(axis=0)
+    sd = np.where(X_train.std(axis=0, ddof=1) == 0, 1.0, X_train.std(axis=0, ddof=1))
+    Z_tr, Z_va = (X_train - mu) / sd, (X_val - mu) / sd
+    cov = (Z_tr.T @ Z_tr) / (Z_tr.shape[0] - 1)
+    eigvals, eigvecs = np.linalg.eigh(cov)
+    idx = np.argsort(eigvals)[::-1]  # CRITICAL: eigh is ascending!
+    W = eigvecs[:, idx[:k]]
+    ratio = eigvals[idx[:k]] / eigvals.sum()
+    return Z_tr @ W, Z_va @ W, ratio
+
+rng = np.random.default_rng(42)
+X_tr = np.column_stack([rng.normal(250_000, 70_000, 80), rng.normal(1.2, 0.5, 80)])
+X_va = np.column_stack([rng.normal(260_000, 70_000, 20), rng.normal(1.9, 0.6, 20)])
+Z_tr_p, Z_va_p, evr = pca_fit_transform_core(X_tr, X_va, k=2)
+# Cross-check against SVD
+Z_tr_z = (X_tr - X_tr.mean(0)) / X_tr.std(0, ddof=1)
+_, S, Vt = np.linalg.svd(Z_tr_z, full_matrices=False)
+print("eigh explained_ratio:", np.round(evr, 6))
+print("svd  explained_ratio:", np.round((S**2) / np.sum(S**2), 6))
+print("Max |projection| diff vs SVD:", float(np.max(np.abs(np.abs(Z_tr_p) - np.abs(Z_tr_z @ Vt.T)))))</textarea>
+              <pre id="out-core-py" class="py-output">Tap "▶ Run Real NumPy on Tablet" to verify eigh vs. SVD numerical parity...</pre>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: S Pen Dot-Grid Scratchpad -->
+        <div class="stack" style="gap:0.85rem;">
+          <div class="card-sub">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.55rem;">
+              <div>
+                <h3 style="margin:0; font-size:1rem;">S Pen / Touch Dot-Grid Scratchpad</h3>
+                <p class="text-xs muted mb-0">Palm-safe <code>touch-action: none</code> canvas · sketch $C\boldsymbol{v}_1$ or tensor shapes $(N \times D) \cdot (D \times k)$</p>
+              </div>
+              <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">
+                <button class="btn btn-sm seg-btn is-active pen-color-btn" type="button" data-pen-color="#38BDF8">Cyan</button>
+                <button class="btn btn-sm seg-btn pen-color-btn" type="button" data-pen-color="#FBBF24">Amber</button>
+                <button class="btn btn-sm seg-btn pen-color-btn" type="button" data-pen-color="#FB7185">Rose</button>
+                <button id="spen-undo" class="btn btn-sm btn-ghost" type="button">Undo</button>
+                <button id="spen-clear" class="btn btn-sm btn-ghost" type="button">Clear</button>
+              </div>
+            </div>
+            <div class="canvas-box">
+              <canvas id="spen-pad" class="spen-canvas" aria-label="S Pen mathematical scratchpad"></canvas>
+            </div>
+          </div>
+
+          <div class="callout callout-warn">
+            <strong>HPI / Charité Shape Check Trick:</strong> Never memorize whether projection is <code>Z @ W</code> or <code>Z @ W.T</code>. Write dimensions first: $Z \in \mathbb{R}^{N \times D}$, eigenvectors stored as columns $W \in \mathbb{R}^{D \times k} \implies Z W \in \mathbb{R}^{N \times k}$. In contrast, <code>sklearn.decomposition.PCA.components_</code> stores eigenvectors as <em>rows</em> $(k \times D)$, so sklearn projects via <code>Z @ pca.components_.T</code>!
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: CONTRASTIVE TWIN-TRACE -->
+    <section id="sec-3" class="card">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">Section 3 · Contrastive Twin-Trace</span>
+          <h2 class="section-title">Exact 4-Patient ICU Trace: Leaky Full-Cohort Script vs. Production Safe</h2>
+        </div>
+        <div class="seg-group" role="group" aria-label="Contrastive Twin Trace Switch">
+          <button id="twin-btn-buggy" class="seg-btn is-active" type="button" data-tone="bug">Script A: AI Buggy (Full-Cohort + Unsorted)</button>
+          <button id="twin-btn-safe" class="seg-btn" type="button" data-tone="safe">Script B: Safe (Train-Only + Descending)</button>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card-sub">
+          <p class="text-xs muted mb-0" style="text-transform:uppercase; letter-spacing:0.04em;">Active Code Diff (Highlight = The 2 Divergent Lines)</p>
+          <pre id="twin-code-view" class="code-block mt-2"></pre>
+        </div>
+
+        <div class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <p class="text-xs muted mb-0" style="text-transform:uppercase; letter-spacing:0.04em;">Resulting 4-Patient Projection Trace</p>
+            <span id="twin-status-badge" class="badge badge-rose">SILENT FAILURE</span>
+          </div>
+          <div class="table-wrap mt-2">
+            <table class="clinical-table" aria-label="4-Patient Contrastive Twin Trace">
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Split</th>
+                  <th>Scaler $\mu, \sigma$</th>
+                  <th>Selected PC1 ($\lambda$)</th>
+                  <th>Downstream Effect</th>
+                </tr>
+              </thead>
+              <tbody id="twin-table-body"></tbody>
+            </table>
+          </div>
+          <p id="twin-explain" class="text-sm mt-2 mb-0"></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: PREDICT-FIRST TAP-THE-BUGGY-LINE + PARADOX LAB + ROSETTA DRAWER -->
+    <section id="sec-4" class="card">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">Section 4 · Rule 5A Predict-First Bug Audit</span>
+          <h2 class="section-title">Tap the Exact Corrupt Line (Parallel Rheumatology &amp; Lupus Panel)</h2>
+        </div>
+        <span id="bug-score-badge" class="badge badge-amber">Solved: 0 / 3</span>
+      </div>
+
+      <p class="text-sm muted">Every snippet below runs cleanly with zero Python syntax exceptions — yet each contains <strong>one silent bug</strong> that corrupts clinical validity. <strong>Tap the exact broken line</strong> before inspecting the fix.</p>
+
+      <div class="stack" id="bug-audit-container"></div>
+
+      <!-- 90-Second Paradox Micro-Lab + Collapsed 60s Rosetta Drawer -->
+      <div class="grid-2 mt-3">
+        <div class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <span class="badge badge-amber">Rule 7 · 90-Sec Paradox Micro-Lab</span>
+            <button id="run-paradox-py" class="btn btn-sm btn-primary" type="button">▶ Run Paradox on Tablet</button>
+          </div>
+          <h3 style="margin:0.55rem 0 0.25rem; font-size:1rem;">Predict the Output BEFORE Tapping Run</h3>
+          <p class="text-sm muted">Given diagonal covariance $\text{diag}([2.0, 50.0, 0.5])$ and an unmeasured zeroed patient vector <code>v = [0.0, 0.0]</code>, what exact array does <code>np.linalg.eigh(C)[0]</code> print, and what happens to cosine similarity?</p>
+          <div class="py-box mt-2">
+            <textarea id="code-paradox-py" class="py-editor" style="min-height:115px;" spellcheck="false" aria-label="Paradox micro-lab code">import numpy as np
+C = np.diag([2.0, 50.0, 0.5])
+vals, vecs = np.linalg.eigh(C)
+print("eigh eigenvalues order:", vals)
+print("naive vecs[:, :1] picks variance:", float(vecs[:, 0].T @ C @ vecs[:, 0]))
+v_zero, v_ref = np.array([0.0, 0.0]), np.array([1.2, 0.8])
+print("naive cosine similarity:", float((v_zero @ v_ref) / (np.linalg.norm(v_zero) * np.linalg.norm(v_ref))))</textarea>
+            <pre id="out-paradox-py" class="py-output">Make your mental prediction first, then tap "▶ Run Paradox on Tablet"...</pre>
+          </div>
+        </div>
+
+        <div class="stack" style="gap:0.85rem;">
+          <details class="studio-drawer">
+            <summary>60s Academic Rosetta: Deisenroth / Géron ↔ Live 2026 Python</summary>
+            <div class="drawer-body">
+              <div class="table-wrap">
+                <table class="clinical-table" aria-label="Notation Rosetta Table">
+                  <thead>
+                    <tr>
+                      <th>Textbook Symbol</th>
+                      <th>Meaning</th>
+                      <th>2026 Python / API Trap</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td>$S = \frac{1}{N} X^\top X$ (MML 10.9)</td>
+                      <td>Centered data covariance</td>
+                      <td>Sample cov uses <code>N - 1</code> (<code>ddof=1</code>)</td>
+                    </tr>
+                    <tr>
+                      <td>$V^\top$ (SVD right singular)</td>
+                      <td>Orthonormal PC directions</td>
+                      <td><code>pca.components_</code> is <code>(k, D)</code>; <code>eigh</code> cols are <code>(D, k)</code></td>
+                    </tr>
+                    <tr>
+                      <td>$\pm \boldsymbol{b}_m$</td>
+                      <td>Eigenvector sign ambiguity</td>
+                      <td>Compare <code>np.abs(Z1)</code> or align first non-zero sign</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </details>
+
+          <details class="studio-drawer">
+            <summary>Live 2026 API Override: SVD Condition-Number Stability vs. eigh</summary>
+            <div class="drawer-body text-sm">
+              <p>On ill-conditioned wide lab panels ($D > 200$ biomarkers), computing $Z^\top Z$ squares the condition number $\kappa(Z)^2$, causing tiny eigenvalues to drown in float64 precision. Production <code>sklearn.decomposition.PCA</code> runs <strong><code>np.linalg.svd(Z_centered, full_matrices=False)</code></strong> directly (and sorts descending automatically!) rather than calling <code>eigh</code> on $Z^\top Z$.</p>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: SPEC CHECKLIST & EXAMINER READINESS RECEIPT -->
+    <section id="sec-5" class="card">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">Section 5 · Laptop Handoff</span>
+          <h2 class="section-title">Senior <code>SPEC.md</code> Checklist &amp; Examiner Readiness Receipt</h2>
+        </div>
+        <button id="copy-receipt-btn" class="btn btn-sm btn-primary" type="button">Copy Readiness Receipt for Laptop Exam</button>
+      </div>
+
+      <div class="grid-2">
+        <div class="stack" style="gap:0.55rem;" id="spec-checklist">
+          <label class="check-row"><input type="checkbox" data-spec-id="s1" /> <span>Fit $\mu_{\text{train}}$ and $\sigma_{\text{train}}$ (<code>ddof=1</code>) strictly on <code>X_train</code>; handle zero-variance columns without dividing by zero.</span></label>
+          <label class="check-row"><input type="checkbox" data-spec-id="s2" /> <span>Sort <code>np.linalg.eigh</code> eigenvalues strictly descending (<code>[::-1]</code>) or project directly via centered <code>np.linalg.svd</code>.</span></label>
+          <label class="check-row"><input type="checkbox" data-spec-id="s3" /> <span>Never flatten clinical unit mixtures without documenting standardization vs. intentional unit weighting.</span></label>
+          <label class="check-row"><input type="checkbox" data-spec-id="s4" /> <span>Verify projections against <code>sklearn.decomposition.PCA</code> up to <code>±1</code> eigenvector sign invariance (<code>tolerance &lt; 1e-5</code>).</span></label>
+          <label class="check-row"><input type="checkbox" data-spec-id="s5" /> <span>Guard cosine similarity norms (<code>norm &lt; eps → return 0.0 or raise</code>) to prevent silent <code>NaN</code> propagation.</span></label>
+        </div>
+
+        <div class="card-sub">
+          <h3 style="margin:0 0 0.4rem; font-size:1rem;">Readiness Receipt (Paste Into Antigravity Laptop Examiner)</h3>
+          <pre id="readiness-receipt" class="code-block" style="white-space:pre-wrap; min-height:135px;"></pre>
+          <p class="text-xs muted mt-2 mb-0">Next step on laptop: start <strong>Topic 3.1 Examiner (`Gemini 4 Neon`)</strong> → clear the <strong>5-Min Oral Falsification Grill</strong> → pass <strong>Exam 3.1.1</strong> (contains <code>≤ 2</code> study bugs, <code>≥ 1</code> unseen bug, <code>1</code> Track 02 spiral bug, and <code>1</code> clean 0-bug decoy).</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="../assets/vendor/katex/katex.min.js"></script>
+  <script src="../assets/vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="../assets/js/studio.js"></script>
+  <script>
+    (function () {
+      const CS = window.ClinicalStudio;
+      const mState = CS.state.module311;
+
+      function updateProgressUI() {
+        const bugsSolved = Object.keys(mState.bugs || {}).length;
+        const specCount = Object.values(mState.specChecks || {}).filter(Boolean).length;
+        let gates = 0;
+        if ((mState.coldRecallDone || []).length >= 2) gates++;
+        if (mState.mathGatePassed) gates++;
+        if (mState.twinTraceSeen) gates++;
+        if (bugsSolved >= 3) gates++;
+        if (mState.paradoxRun) gates++;
+
+        document.getElementById("chapter-score-badge").textContent = `Checkpoints: ${gates} / 5`;
+        document.getElementById("bug-score-badge").textContent = `Solved: ${bugsSolved} / 3`;
+
+        const firstTry = Object.values(mState.bugs || {}).filter((b) => b.attempts === 1).length;
+        const receipt =
+`[TABLET STUDIO RECEIPT — MODULE 3.1.1 (Clinical PCA)]
+Cold Recall Completed : ${(mState.coldRecallDone || []).length} / 2
+2x2 Math Friction Gate: ${mState.mathGatePassed ? "PASSED" : "PENDING"}
+Contrastive Twin-Trace: ${mState.twinTraceSeen ? "INSPECTED" : "PENDING"}
+Tap-the-Bug Audit     : ${bugsSolved} / 3 (${firstTry} first-try)
+Paradox Micro-Lab Run : ${mState.paradoxRun ? "EXECUTED" : "PENDING"}
+SPEC Invariants Read  : ${specCount} / 5
+Pinned Invariants     : ${CS.state.pinned.length} saved
+Status: READY FOR 5-MIN LAPTOP ORAL FALSIFICATION GRILL -> EXAM 3.1.1`;
+        document.getElementById("readiness-receipt").textContent = receipt;
+        CS.saveState(CS.state);
+      }
+
+      // Section 0: Cold Recall Reveal
+      document.querySelectorAll(".toggle-reveal").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const panel = document.getElementById(btn.getAttribute("data-target"));
+          const key = btn.getAttribute("data-recall-key");
+          if (panel.hasAttribute("hidden")) {
+            panel.removeAttribute("hidden");
+            btn.textContent = "Hide Answer";
+            if (!mState.coldRecallDone.includes(key)) mState.coldRecallDone.push(key);
+          } else {
+            panel.setAttribute("hidden", "until-found");
+            btn.textContent = "Reveal & Verify";
+          }
+          updateProgressUI();
+        });
+      });
+
+      // Section 1: Live Interactive Clinical PCA Canvas Simulator
+      const sliderScale = document.getElementById("slider-scale");
+      const sliderCorr = document.getElementById("slider-corr");
+      const pcaCanvas = document.getElementById("pca-canvas");
+      const pCtx = pcaCanvas.getContext("2d");
+
+      // Deterministic pseudo-random normal pairs (N = 110 clinical cohort)
+      const cohort = [];
+      let seed = 1337;
+      function rand() {
+        seed = (seed * 1664525 + 1013904223) % 4294967296;
+        return seed / 4294967296;
+      }
+      function randn() {
+        return Math.sqrt(-2 * Math.log(Math.max(1e-7, rand()))) * Math.cos(2 * Math.PI * rand());
+      }
+      for (let i = 0; i < 110; i++) {
+        cohort.push([randn(), randn()]);
+      }
+
+      function drawPCASim() {
+        const sPlatelet = Number(sliderScale.value);
+        const r = Number(sliderCorr.value);
+        document.getElementById("lbl-scale").textContent = sPlatelet === 1
+          ? "1× (Train Z-Scored)"
+          : `${sPlatelet}× (Unstandardized Trap)`;
+        document.getElementById("lbl-corr").textContent = r.toFixed(2);
+
+        const sqrt1mr2 = Math.sqrt(Math.max(0, 1 - r * r));
+        const pts = cohort.map(([u, v]) => {
+          const z1 = u;
+          const z2 = r * u + sqrt1mr2 * v;
+          return [z1 * sPlatelet, z2];
+        });
+
+        // Compute exact 2x2 sample covariance
+        const n = pts.length;
+        let mx = 0, my = 0;
+        for (const [x, y] of pts) { mx += x; my += y; }
+        mx /= n; my /= n;
+        let cxx = 0, cyy = 0, cxy = 0;
+        for (const [x, y] of pts) {
+          const dx = x - mx, dy = y - my;
+          cxx += dx * dx; cyy += dy * dy; cxy += dx * dy;
+        }
+        cxx /= (n - 1); cyy /= (n - 1); cxy /= (n - 1);
+
+        // Exact 2x2 symmetric eigendecomposition
+        const tr = cxx + cyy;
+        const disc = Math.sqrt(Math.max(0, (cxx - cyy) * (cxx - cyy) + 4 * cxy * cxy));
+        const l1 = 0.5 * (tr + disc);
+        const l2 = Math.max(0, 0.5 * (tr - disc));
+        const theta = 0.5 * Math.atan2(2 * cxy, cxx - cyy);
+        const pc1Pct = (l1 / Math.max(1e-12, l1 + l2)) * 100;
+        const pc2Pct = 100 - pc1Pct;
+        const deg = Math.abs((theta * 180) / Math.PI);
+
+        // Update Matrix & Variance UI
+        document.getElementById("cov-matrix-body").innerHTML = `
+          <tr>
+            <td>Platelets</td>
+            <td class="${sPlatelet > 20 ? "cell-bad" : "cell-ok"}">${cxx.toFixed(1)}</td>
+            <td>${cxy.toFixed(2)}</td>
+            <td>$\\lambda_1 = $ <strong>${l1.toFixed(1)}</strong></td>
+          </tr>
+          <tr>
+            <td>Creatinine</td>
+            <td>${cxy.toFixed(2)}</td>
+            <td>${cyy.toFixed(2)}</td>
+            <td>$\\lambda_2 = $ <strong>${l2.toFixed(3)}</strong></td>
+          </tr>`;
+
+        const isIllusion = sPlatelet > 15;
+        document.getElementById("pc1-ratio-txt").textContent = `${pc1Pct.toFixed(2)}% ${isIllusion ? "(Unit Noise Illusion!)" : "(Balanced Axis)"}`;
+        document.getElementById("pc1-ratio-txt").style.color = isIllusion ? "var(--rose)" : "var(--emerald)";
+        const bar1 = document.getElementById("pc1-bar");
+        bar1.style.width = `${Math.min(100, pc1Pct).toFixed(2)}%`;
+        bar1.className = isIllusion ? "bar-fill bar-fill-rose" : "bar-fill";
+        document.getElementById("pc2-ratio-txt").textContent = `${pc2Pct.toFixed(2)}%`;
+        document.getElementById("pc2-bar").style.width = `${Math.max(0.4, pc2Pct).toFixed(2)}%`;
+
+        document.getElementById("pca-diagnosis-msg").innerHTML = isIllusion
+          ? `Because raw Platelets scale is <code>${sPlatelet}×</code> wider, variance ($\propto \sigma^2$) locks <strong>PC1 horizontally (${deg.toFixed(1)}°)</strong> with <code>${pc1Pct.toFixed(2)}%</code> apparent variance — erasing Creatinine's true correlation ($r = ${r.toFixed(2)}$)!`
+          : `At <strong>1× Z-Scored</strong> parity, both features share unit variance. PC1 tilts naturally along <strong>${deg.toFixed(1)}°</strong> capturing correlated inflammation + renal dysfunction (${pc1Pct.toFixed(1)}% vs. ${pc2Pct.toFixed(1)}%).`;
+
+        // Render Canvas (isometric scaling around shared view window to make unit collapse visceral)
+        const rect = pcaCanvas.getBoundingClientRect();
+        if (!rect.width) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        pcaCanvas.width = Math.round(rect.width * dpr);
+        pcaCanvas.height = Math.round(360 * dpr);
+        pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const W = rect.width, H = 360;
+        pCtx.clearRect(0, 0, W, H);
+        const cx = W / 2, cy = H / 2;
+
+        // Grid axes
+        pCtx.strokeStyle = "#1E293B";
+        pCtx.lineWidth = 1;
+        pCtx.beginPath();
+        pCtx.moveTo(20, cy); pCtx.lineTo(W - 20, cy);
+        pCtx.moveTo(cx, 20); pCtx.lineTo(cx, H - 20);
+        pCtx.stroke();
+
+        // Map visual coordinates so Creatinine gets squashed visibly as sPlatelet increases (compressing aspect cleanly)
+        const xHalfSpan = (W * 0.42);
+        const visualYCompression = 1 / Math.pow(sPlatelet, 0.45);
+        const yHalfSpan = (H * 0.36) * visualYCompression;
+
+        pCtx.fillStyle = "rgba(56, 189, 248, 0.72)";
+        for (const [x, y] of pts) {
+          const nx = (x / Math.max(1, sPlatelet)) / 3.2;
+          const ny = y / 3.2;
+          const px = cx + nx * xHalfSpan;
+          const py = cy - ny * yHalfSpan;
+          pCtx.beginPath();
+          pCtx.arc(px, py, 3.6, 0, Math.PI * 2);
+          pCtx.fill();
+        }
+
+        // Compute eigenvector direction inside visual aspect space so arrow aligns with compressed scatter
+        const v1x = Math.cos(theta) * xHalfSpan * (1 / Math.max(1, sPlatelet)) * 2.2;
+        const v1y = -Math.sin(theta) * yHalfSpan * 2.2;
+        const norm1 = Math.hypot(v1x, v1y) || 1;
+        const len1 = Math.min(W * 0.34, 150);
+        drawArrow(pCtx, cx, cy, cx + (v1x / norm1) * len1, cy + (v1y / norm1) * len1, isIllusion ? "#FB7185" : "#34D399", "PC1");
+
+        const v2x = -Math.sin(theta) * xHalfSpan * (1 / Math.max(1, sPlatelet)) * 2.2;
+        const v2y = -Math.cos(theta) * yHalfSpan * 2.2;
+        const norm2 = Math.hypot(v2x, v2y) || 1;
+        const len2 = Math.max(24, len1 * Math.sqrt(l2 / Math.max(1e-9, l1)));
+        drawArrow(pCtx, cx, cy, cx + (v2x / norm2) * len2, cy + (v2y / norm2) * len2, "#FBBF24", "PC2");
+
+        pCtx.fillStyle = "#94A3B8";
+        pCtx.font = "12px ui-monospace, monospace";
+        pCtx.fillText("Platelets axis ->", W - 135, cy - 8);
+        pCtx.fillText("Creatinine", cx + 8, 28);
+      }
+
+      function drawArrow(ctx, x1, y1, x2, y2, color, label) {
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+        const ang = Math.atan2(y2 - y1, x2 - x1);
+        ctx.beginPath();
+        ctx.moveTo(x2, y2);
+        ctx.lineTo(x2 - 10 * Math.cos(ang - 0.45), y2 - 10 * Math.sin(ang - 0.45));
+        ctx.lineTo(x2 - 10 * Math.cos(ang + 0.45), y2 - 10 * Math.sin(ang + 0.45));
+        ctx.closePath();
+        ctx.fill();
+        ctx.font = "bold 12px ui-monospace, monospace";
+        ctx.fillText(label, x2 + 6, y2 - 4);
+      }
+
+      sliderScale.addEventListener("input", () => {
+        document.getElementById("preset-raw").classList.toggle("is-active", Number(sliderScale.value) > 15);
+        document.getElementById("preset-zscore").classList.toggle("is-active", Number(sliderScale.value) <= 15);
+        drawPCASim();
+      });
+      sliderCorr.addEventListener("input", drawPCASim);
+      document.getElementById("preset-raw").addEventListener("click", () => {
+        sliderScale.value = 1000;
+        sliderScale.dispatchEvent(new Event("input"));
+      });
+      document.getElementById("preset-zscore").addEventListener("click", () => {
+        sliderScale.value = 1;
+        sliderScale.dispatchEvent(new Event("input"));
+      });
+      window.addEventListener("resize", drawPCASim);
+      drawPCASim();
+
+      // Section 2: 2x2 Math Gate + S Pen + Core Runner
+      document.querySelectorAll("[data-mg-choice]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll("[data-mg-choice]").forEach((b) => b.classList.remove("is-active"));
+          btn.classList.add("is-active");
+          const choice = btn.getAttribute("data-mg-choice");
+          const fb = document.getElementById("math-gate-feedback");
+          if (choice === "correct") {
+            btn.setAttribute("data-tone", "safe");
+            fb.style.color = "var(--emerald)";
+            fb.innerHTML = "Exact. For $C$, $C\\boldsymbol{v}_1 = 1.6\\boldsymbol{v}_1$ and $C\\boldsymbol{v}_2 = 0.4\\boldsymbol{v}_2$. In NumPy, <code>np.linalg.eigh(np.diag([4, 1]))</code> sorts <strong>ascending</strong> <code>[1.0, 4.0]</code>, so forgetting <code>[::-1]</code> projects patients onto the smallest noise eigenvector!";
+            mState.mathGatePassed = true;
+            updateProgressUI();
+          } else {
+            btn.setAttribute("data-tone", "bug");
+            fb.style.color = "var(--rose)";
+            fb.textContent = "Incorrect — NumPy's eigh() guarantees ASCENDING eigenvalue order by design. Re-check column 0!";
+          }
+        });
+      });
+
+      CS.initSPenPad("spen-pad", "spen-undo", "spen-clear", ".pen-color-btn");
+
+      document.getElementById("run-core-py").addEventListener("click", async () => {
+        await CS.runPythonSnippet({
+          vendorBase: "../assets/vendor/pyodide/",
+          code: document.getElementById("code-core-py").value,
+          outputEl: document.getElementById("out-core-py"),
+          statusEl: document.getElementById("py-status-core")
+        });
+      });
+
+      // Section 3: Contrastive Twin-Trace
+      function renderTwinTrace(mode) {
+        const isBuggy = mode === "buggy";
+        document.getElementById("twin-btn-buggy").classList.toggle("is-active", isBuggy);
+        document.getElementById("twin-btn-safe").classList.toggle("is-active", !isBuggy);
+        document.getElementById("twin-status-badge").textContent = isBuggy ? "SILENT LEAK + NOISE PC" : "LEAK-FREE & DESCENDING";
+        document.getElementById("twin-status-badge").className = isBuggy ? "badge badge-rose" : "badge badge-live";
+
+        document.getElementById("twin-code-view").textContent = isBuggy
+`# Script A: AI-Generated Pitfalls
+mu = X_all.mean(axis=0)          # <-- BUG 1: fits on Train + Val!
+sd = X_all.std(axis=0, ddof=1)
+Z_train, Z_val = (X_train - mu)/sd, (X_val - mu)/sd
+vals, vecs = np.linalg.eigh((Z_train.T @ Z_train) / (len(Z_train)-1))
+W = vecs[:, :1]                  # <-- BUG 2: ascending smallest PC!`
+          :
+`# Script B: Production-Safe Core
+mu = X_train.mean(axis=0)        # <-- SAFE: Train fold ONLY
+sd = X_train.std(axis=0, ddof=1)
+Z_train, Z_val = (X_train - mu)/sd, (X_val - mu)/sd
+vals, vecs = np.linalg.eigh((Z_train.T @ Z_train) / (len(Z_train)-1))
+W = vecs[:, ::-1][:, :1]         # <-- SAFE: strictly descending PC1`;
+
+        const cls = isBuggy ? "cell-bad" : "cell-ok";
+        document.getElementById("twin-table-body").innerHTML = `
+          <tr><td>Pt 101</td><td>Train</td><td class="${cls}">${isBuggy ? "Full (leaked)" : "Train-only"}</td><td class="${cls}">${isBuggy ? "0.18 (noise)" : "1.64 (PC1)"}</td><td>${isBuggy ? "Wrong basis" : "Valid"}</td></tr>
+          <tr><td>Pt 102</td><td>Train</td><td class="${cls}">${isBuggy ? "Full (leaked)" : "Train-only"}</td><td class="${cls}">${isBuggy ? "0.18 (noise)" : "1.64 (PC1)"}</td><td>${isBuggy ? "Wrong basis" : "Valid"}</td></tr>
+          <tr><td>Pt 103</td><td>Val</td><td class="${cls}">${isBuggy ? "Full (peeked!)" : "Frozen Train"}</td><td class="${cls}">${isBuggy ? "0.18" : "1.64"}</td><td>${isBuggy ? "Eval inflated" : "True OOS"}</td></tr>
+          <tr><td>Pt 104</td><td>Val</td><td class="${cls}">${isBuggy ? "Full (peeked!)" : "Frozen Train"}</td><td class="${cls}">${isBuggy ? "0.18" : "1.64"}</td><td>${isBuggy ? "Eval inflated" : "True OOS"}</td></tr>`;
+
+        document.getElementById("twin-explain").textContent = isBuggy
+          ? "Patient 103 & 104's future ICU flare labs shifted mu/sd BEFORE splitting, AND vecs[:, :1] selected the lowest-variance noise eigenvalue (0.18) instead of PC1 (1.64)."
+          : "Train statistics are frozen for Val patients 103–104, and descending index [::-1] locks onto true maximum variance axis PC1 (lambda = 1.64).";
+        mState.twinTraceSeen = true;
+        updateProgressUI();
+      }
+      document.getElementById("twin-btn-buggy").addEventListener("click", () => renderTwinTrace("buggy"));
+      document.getElementById("twin-btn-safe").addEventListener("click", () => renderTwinTrace("safe"));
+      renderTwinTrace("buggy");
+
+      // Section 4: Predict-First Tap-the-Buggy-Line Audit (3 Snippets)
+      const BUG_EXERCISES = [
+        {
+          id: "b1",
+          title: "Snippet 1: Lupus Flare Dimensionality Reduction",
+          bugLine: 4,
+          explanation: "Line 5 slices vecs[:, :k] directly from np.linalg.eigh(cov), which returns ASCENDING eigenvalues — throwing away high-signal variance in favor of bottom noise eigenvectors! Fix: vals, vecs = np.linalg.eigh(cov); idx = np.argsort(vals)[::-1]; return Z @ vecs[:, idx[:k]].",
+          lines: [
+            "def fit_lupus_pca(Z_train: np.ndarray, k: int = 2):",
+            "    n = Z_train.shape[0]",
+            "    cov = (Z_train.T @ Z_train) / (n - 1)",
+            "    eigvals, eigvecs = np.linalg.eigh(cov)",
+            "    W = eigvecs[:, :k]",
+            "    return Z_train @ W, eigvals[:k] / eigvals.sum()"
+          ]
+        },
+        {
+          id: "b2",
+          title: "Snippet 2: Rheumatoid Cytokine Panel Pipeline",
+          bugLine: 2,
+          explanation: "Line 3 calls X.mean() / X.std() over the combined dataset BEFORE splitting into Train and Val, leaking validation biomarker distributions into preprocessing! Fix: compute mu/sd exclusively on X_train.",
+          lines: [
+            "def split_and_standardize(X: np.ndarray, train_idx, val_idx):",
+            "    eps = 1e-8",
+            "    Z_all = (X - X.mean(axis=0)) / (X.std(axis=0, ddof=1) + eps)",
+            "    Z_train = Z_all[train_idx]",
+            "    Z_val = Z_all[val_idx]",
+            "    return Z_train, Z_val"
+          ]
+        },
+        {
+          id: "b3",
+          title: "Snippet 3: Cosine Biomarker Similarity Score",
+          bugLine: 3,
+          explanation: "Line 4 divides directly by ||a|| * ||b|| without an epsilon / zero-norm check: if a stable remission patient has all centered Z-scores = 0, Python produces 0.0 / 0.0 -> NaN! Also guard dot-product shapes.",
+          lines: [
+            "def biomarker_cosine_similarity(a: np.ndarray, b: np.ndarray) -> float:",
+            "    num = float(np.dot(a, b))",
+            "    denom = float(np.linalg.norm(a) * np.linalg.norm(b))",
+            "    return num / denom",
+            "# Called across lupus flare vs. baseline remission profiles"
+          ]
+        }
+      ];
+
+      function renderBugExercises() {
+        const container = document.getElementById("bug-audit-container");
+        container.innerHTML = BUG_EXERCISES.map((ex) => {
+          const solved = mState.bugs[ex.id];
+          return `
+            <article class="card-sub" data-ex="${ex.id}">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.6rem;">
+                <h3 style="margin:0; font-size:0.98rem;">${ex.title}</h3>
+                <span class="badge ${solved ? "badge-live" : "badge-amber"}" id="badge-${ex.id}">${solved ? `Bug Diagnosed (${solved.attempts} try)` : "Tap the buggy line"}</span>
+              </div>
+              <div class="bug-code-list">
+                ${ex.lines.map((ln, i) => `
+                  <button type="button" class="bug-line ${solved && i === ex.bugLine ? "state-hit" : ""}" data-ex-id="${ex.id}" data-line-idx="${i}">
+                    <span class="line-num">${i + 1}</span>
+                    <span>${ln.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</span>
+                  </button>`).join("")}
+              </div>
+              <div id="fb-${ex.id}" class="mt-2 text-sm" ${solved ? "" : 'hidden="until-found"'}>
+                <div class="reveal-inner"><strong>Diagnosis:</strong> ${ex.explanation}</div>
+              </div>
+            </article>`;
+        }).join("");
+
+        const attemptCounts = {};
+        container.querySelectorAll(".bug-line").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const exId = btn.getAttribute("data-ex-id");
+            const idx = Number(btn.getAttribute("data-line-idx"));
+            const ex = BUG_EXERCISES.find((e) => e.id === exId);
+            if (!ex) return;
+            attemptCounts[exId] = (attemptCounts[exId] || 0) + 1;
+
+            if (idx === ex.bugLine) {
+              btn.classList.add("state-hit");
+              const fb = document.getElementById(`fb-${exId}`);
+              fb.removeAttribute("hidden");
+              const attempts = mState.bugs[exId] ? mState.bugs[exId].attempts : attemptCounts[exId];
+              mState.bugs[exId] = { attempts };
+              const badge = document.getElementById(`badge-${exId}`);
+              badge.className = "badge badge-live";
+              badge.textContent = `Bug Diagnosed (${attempts} try)`;
+              updateProgressUI();
+            } else {
+              btn.classList.add("state-wrong");
+              const badge = document.getElementById(`badge-${exId}`);
+              badge.className = "badge badge-rose";
+              badge.textContent = `Line ${idx + 1} is valid — keep looking!`;
+            }
+          });
+        });
+      }
+      renderBugExercises();
+
+      // Section 4: Paradox Micro-Lab
+      document.getElementById("run-paradox-py").addEventListener("click", async () => {
+        const res = await CS.runPythonSnippet({
+          vendorBase: "../assets/vendor/pyodide/",
+          code: document.getElementById("code-paradox-py").value,
+          outputEl: document.getElementById("out-paradox-py"),
+          statusEl: null
+        });
+        if (res.ok) {
+          mState.paradoxRun = true;
+          updateProgressUI();
+        }
+      });
+
+      // Section 5: SPEC Checklist & Receipt Copy
+      document.querySelectorAll("[data-spec-id]").forEach((cb) => {
+        const sid = cb.getAttribute("data-spec-id");
+        cb.checked = Boolean((mState.specChecks || {})[sid]);
+        cb.addEventListener("change", () => {
+          mState.specChecks[sid] = cb.checked;
+          updateProgressUI();
+        });
+      });
+
+      document.getElementById("copy-receipt-btn").addEventListener("click", async () => {
+        const txt = document.getElementById("readiness-receipt").textContent;
+        try {
+          await navigator.clipboard.writeText(txt);
+          document.getElementById("copy-receipt-btn").textContent = "Copied Receipt ✓";
+          setTimeout(() => {
+            document.getElementById("copy-receipt-btn").textContent = "Copy Readiness Receipt for Laptop Exam";
+          }, 2000);
+        } catch {
+          // Fallback select
+        }
+      });
+
+      CS.initPWA("../sw.js");
+      CS.initPinButtons();
+      CS.initSearchableDisclosures();
+      CS.renderMath();
+      updateProgressUI();
+    })();
+  </script>
+</body>
+</html>

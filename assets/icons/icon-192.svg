@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <rect width="192" height="192" rx="38" fill="#090D16"/>
+  <rect x="8" y="8" width="176" height="176" rx="32" fill="#111827" stroke="#1E293B" stroke-width="4"/>
+  <path d="M36 106 H62 L76 62 L96 134 L114 78 L128 106 H156" fill="none" stroke="#38BDF8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="96" cy="40" r="7" fill="#34D399"/>
+  <text x="96" y="164" text-anchor="middle" fill="#E2E8F0" font-family="ui-monospace, SFMono-Regular, monospace" font-size="22" font-weight="700">AI LAB</text>
+</svg>

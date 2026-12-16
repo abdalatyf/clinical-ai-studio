@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="theme-color" content="#090D16" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Clinical AI &amp; Mathematical Foundations Studio — Hub</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/icon-192.svg" />
+  <link rel="stylesheet" href="./assets/vendor/katex/katex.min.css" />
+  <link rel="stylesheet" href="./assets/css/studio.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand-row">
+        <div class="brand-mark" aria-hidden="true">AI+</div>
+        <div>
+          <h1 class="brand-title">Clinical AI &amp; Mathematical Foundations Studio</h1>
+          <p class="brand-sub">Interactive Simulation &amp; Reference Suite · Galaxy Tab S10 FE+ Dark PWA</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="offline-cache-status" class="badge badge-cyan">100% Self-Hosted Assets</span>
+        <button id="cache-wasm-btn" class="btn btn-sm btn-emerald" type="button">⬇ Cache Offline NumPy</button>
+        <a href="./chapters/module_3_1_1.html" class="btn btn-sm btn-primary">Open Module 3.1.1 →</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="container stack">
+    <!-- Hero + Progress Overview -->
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">Track 03 Active · Teaching Protocol v2.0</span>
+          <h2 class="section-title">From Tablet Visual Intuition → 5-Min Laptop Oral Grill → Anti-Spoiler Exam</h2>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <span class="badge badge-live" id="hub-module-progress">1 / 12 Modules Live</span>
+          <span class="badge badge-amber" id="hub-pin-count">0 Pinned Invariants</span>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="callout">
+          <strong>How to Use on Galaxy Tab S10 FE+:</strong> Tap Chrome Menu (<code>⋮</code>) → <strong>Add to Home screen / Install app</strong> for full-screen standalone launch. Tap <strong>Cache Offline NumPy</strong> once while connected so even interactive WASM Python runs in Airplane Mode.
+        </div>
+        <div class="callout callout-bedside">
+          <strong>4-Stage Execution Loop:</strong> <code>1. Interactive HTML Chapter</code> (sliders, Twin-Trace, S Pen derivations, Pyodide micro-labs) → <code>2. 5-Min Oral Grill</code> (Antigravity laptop) → <code>3. Anti-Spoiler + Spiral Bug-Hunt</code> → <code>4. Adversarial SPEC.md Boss Project + 3-Min Delta-Recall</code>.
+        </div>
+      </div>
+    </section>
+
+    <!-- ★ My Pinned Invariants Rapid-Review Deck -->
+    <section class="card" aria-labelledby="pinned-heading">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">3-Minute Pre-Interview Rapid Review</span>
+          <h2 id="pinned-heading" class="section-title">★ My Pinned Invariants Deck</h2>
+        </div>
+        <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <button id="seed-starter-pins" class="btn btn-sm btn-ghost" type="button">+ Load Track 02 Core Invariants</button>
+          <button id="clear-pins-btn" class="btn btn-sm btn-ghost" type="button">Clear Deck</button>
+        </div>
+      </div>
+      <div id="pinned-deck" class="grid-3"></div>
+    </section>
+
+    <!-- Track 03 Interactive Curriculum Matrix -->
+    <section class="card" aria-labelledby="track03-heading">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">Track 03: Healthcare ML Engineer &amp; Clinical Data Scientist</span>
+          <h2 id="track03-heading" class="section-title">12 Exam-Aligned Interactive Modules (Topics 3.1 – 3.4)</h2>
+        </div>
+        <span class="badge badge-cyan">Modules 3.1.2–3.4.3 Build Post-Finals (Jan 22)</span>
+      </div>
+
+      <div class="grid-3">
+        <!-- Topic 3.1 -->
+        <article class="card-sub" style="border-color: rgba(56,189,248,0.45);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge badge-live">LIVE INTERACTIVE</span>
+            <span class="text-xs muted mono">Topic 3.1 · Supporting Repo</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.1.1 Applied Linear Algebra &amp; Clinical PCA</h3>
+          <p class="text-sm muted">Unscaled Platelet-vs-Creatinine simulator, <code>2×2</code> Math Gate + S Pen pad, Contrastive Twin-Trace, Tap-the-Bug, &amp; local Pyodide NumPy parity check.</p>
+          <div style="margin-top:0.8rem;">
+            <a href="./chapters/module_3_1_1.html" class="btn btn-primary" style="width:100%;">Launch Module 3.1.1 →</a>
+          </div>
+        </article>
+
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge">QUEUED JAN 22</span>
+            <span class="text-xs muted mono">Deisenroth Ch. 5 · Géron Ch. 10</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.1.2 Matrix Calculus &amp; Micro-Autograd</h3>
+          <p class="text-sm muted">Shape-first Jacobian lab, diamond-DAG gradient accumulation vs. overwrite bug, topological backward() &amp; finite-difference check.</p>
+        </article>
+
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge">QUEUED JAN 22</span>
+            <span class="text-xs muted mono">Kingma &amp; Ba · MML Ch. 7</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.1.3 MLE (MSE/BCE) &amp; Adam Optimization</h3>
+          <p class="text-sm muted">Log-Sum-Exp overflow lab, Adam 1st/2nd moment bias correction trajectory at <code>t=1</code>, weight decay exclusion on bias <code>b</code>.</p>
+        </article>
+
+        <!-- Topic 3.2 -->
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge">QUEUED JAN 22</span>
+            <span class="text-xs muted mono">Géron Ch. 4 · Bruce Ch. 5</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.2.1 Vectorized Regression &amp; Piecewise Sigmoid</h3>
+          <p class="text-sm muted">Extreme logit overflow simulator (<code>z = -800</code>), Ridge <code>L2</code> bias invariance, Normal Equation $O(D^3)$ scaling.</p>
+        </article>
+
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge">QUEUED JAN 22</span>
+            <span class="text-xs muted mono">Huyen Ch. 5 · Steyerberg Ch. 7 &amp; 17</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.2.2 Leakage-Free Pipelines &amp; Group/Temporal CV</h3>
+          <p class="text-sm muted">Pre-split SMOTE/scaler leakage trap, <code>StratifiedGroupKFold</code> vs. temporal split drift check on <code>UCI 130-US</code>.</p>
+        </article>
+
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge badge-amber">MDCG 2025-6 · Steyerberg Ch. 15–16</span>
+            <span class="text-xs muted mono">PR-AUC · DCA</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.2.3 Clinical Calibration, PR-AUC &amp; Subgroup Fairness</h3>
+          <p class="text-sm muted">2% sepsis prevalence PPV collapse visualizer, Steyerberg calibration slope/intercept, Decision Curve Net Benefit &amp; FNR parity.</p>
+        </article>
+
+        <!-- Topic 3.3 -->
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge badge-cyan">PRIMARY PROJECT #3</span>
+            <span class="text-xs muted mono">Chen &amp; Guestrin · Steyerberg Ch. 7</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.3.1 XGBoost Hessians &amp; MNAR Sparsity Routing</h3>
+          <p class="text-sm muted">Second-order leaf gain visualizer, default missingness direction vs. naive median imputation, early-stopping eval_set leaks.</p>
+        </article>
+
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge badge-cyan">PRIMARY PROJECT #3</span>
+            <span class="text-xs muted mono">Optuna TPE · Huyen Ch. 6</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.3.2 Optuna Bayesian Tuning &amp; Nested CV</h3>
+          <p class="text-sm muted">TPE density conditioning simulator, <code>max_depth</code>/<code>min_child_weight</code> regularization, reproducible seeds.</p>
+        </article>
+
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge badge-cyan">PRIMARY PROJECT #3</span>
+            <span class="text-xs muted mono">Lundberg · Molnar LMU · Huyen Ch. 11</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.3.3 TreeSHAP Explainability &amp; Causal Pitfalls</h3>
+          <p class="text-sm muted">Log-odds vs. probability waterfall breakdown, correlated lab attribution traps (<code>BUN</code>/<code>Creatinine</code>), confounding by indication.</p>
+        </article>
+
+        <!-- Topic 3.4 -->
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge badge-amber">PRIMARY PROJECT #4 · MDCG</span>
+            <span class="text-xs muted mono">FastAPI · Pydantic V2</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.4.1 Lifespan Serving, Pydantic V2 &amp; Abstention Gate</h3>
+          <p class="text-sm muted">Schema ordering skew, <code>None → np.nan</code> mapping, physiological <code>422</code> bounds &amp; OOD <code>ESCALATE_TO_CLINICIAN</code> gate.</p>
+        </article>
+
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge badge-amber">PRIMARY PROJECT #4</span>
+            <span class="text-xs muted mono">pytest · TestClient</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.4.2 API Contract, Permutation &amp; Monotonicity QA</h3>
+          <p class="text-sm muted"><code>with TestClient(app)</code> context lifecycle, key-permutation invariance, directional acuity assertions.</p>
+        </article>
+
+        <article class="card-sub">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="badge badge-amber">PRIMARY PROJECT #4</span>
+            <span class="text-xs muted mono">Docker · CI/CD</span>
+          </div>
+          <h3 style="margin:0.6rem 0 0.25rem; font-size:1.05rem;">3.4.3 Slim ML Containers, libgomp1 &amp; Non-Root CI</h3>
+          <p class="text-sm muted"><code>0.0.0.0</code> vs. <code>127.0.0.1</code> trap, Copy-on-Write cache layer order, <code>.dockerignore</code> &amp; OpenMP runtime.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Textbooks & Frontier Reference Matrix -->
+    <section class="card">
+      <div class="section-header">
+        <div>
+          <span class="section-kicker">Synced Bookshelf (22 PDFs in Drive + Workspace)</span>
+          <h2 class="section-title">Primary Literature Anchors (Tracks 03 – 06)</h2>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table class="clinical-table">
+          <thead>
+            <tr>
+              <th>Anchor Book / Paper</th>
+              <th>Primary Role</th>
+              <th>Where It Upgrades Our Stack</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Steyerberg — Clinical Prediction Models (2nd Ed.)</td>
+              <td>Medical-AI Validation Moat</td>
+              <td>T3.2–3.3 MNAR, Calibration Slope/Intercept, DCA Net Benefit &amp; Temporal Splits</td>
+            </tr>
+            <tr>
+              <td>Molnar — Interpretable Machine Learning (LMU)</td>
+              <td>Rigorous XAI &amp; Fairness</td>
+              <td>T3.3.3 TreeSHAP correlated feature distortion &amp; subgroup audits</td>
+            </tr>
+            <tr>
+              <td>Deisenroth / Géron / Bruce / Huyen</td>
+              <td>Track 03 Core Mechanics</td>
+              <td>T3.1–3.4 Linear Algebra, Sklearn Pipelines, XGBoost, MLOps</td>
+            </tr>
+            <tr>
+              <td>Prince — Understanding Deep Learning (MIT Press)</td>
+              <td>Track 04 Visual Math</td>
+              <td>T4.1–4.3 ResNets, Freiburg U-Net, Multimodal VLM + Timelines</td>
+            </tr>
+            <tr>
+              <td>Raschka — Build an LLM (From Scratch) + MedGemma 2</td>
+              <td>Track 05–06 Architecture</td>
+              <td>T5.1–5.4 Causal GPT, LoRA Tool-Calling, OSCEs &amp; MedCalc-Bench</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="./assets/vendor/katex/katex.min.js"></script>
+  <script src="./assets/vendor/katex/contrib/auto-render.min.js"></script>
+  <script src="./assets/js/studio.js"></script>
+  <script>
+    (function () {
+      const STARTER_PINS = [
+        {
+          id: "t2-sql-window-death",
+          module: "Track 02 (T2.1)",
+          title: "Window LEAD() BEFORE Death Exclusion",
+          summary: "Exclude inpatient deaths AFTER computing LEAD(admittime) OVER (PARTITION BY subject_id ORDER BY admittime), or a censored death creates a false next-admission readmission link."
+        },
+        {
+          id: "t2-pd-cut-right",
+          module: "Track 02 (T2.1)",
+          title: "pd.cut(..., right=False) Left-Closed Clinical Bins",
+          summary: "Clinical stage cutoffs like eGFR >= 60 or HbA1c >= 6.5 are left-closed [60, 90); default right=True silently misclassifies exact boundary values."
+        },
+        {
+          id: "t2-cox-censoring",
+          module: "Track 02 (T2.2)",
+          title: "Right-Censoring: Hazard Ratio != Relative Risk",
+          summary: "Never drop censored survivors or coerce survival to binary 30d; Cox PH models instantaneous hazard rate aHR assuming non-informative censoring (verify Schoenfeld residuals)."
+        }
+      ];
+
+      function renderPinnedDeck() {
+        const host = document.getElementById("pinned-deck");
+        const countBadge = document.getElementById("hub-pin-count");
+        const pins = window.ClinicalStudio.state.pinned;
+        countBadge.textContent = `${pins.length} Pinned Invariant${pins.length === 1 ? "" : "s"}`;
+
+        if (!pins.length) {
+          host.innerHTML = `<div class="card-sub" style="grid-column:1 / -1;"><p class="muted mb-0">No invariants pinned yet. Open <strong>Module 3.1.1</strong> and tap <code>☆ Pin Invariant</code> on any formula, bug, or intuition card — or tap <strong>+ Load Track 02 Core Invariants</strong> above.</p></div>`;
+          return;
+        }
+
+        host.innerHTML = pins.map((p) => `
+          <article class="card-sub">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+              <span class="badge badge-amber">${escapeHtml(p.module)}</span>
+              <button class="btn btn-sm btn-ghost" type="button" data-unpin="${escapeHtml(p.id)}">Remove</button>
+            </div>
+            <h3 style="margin:0.55rem 0 0.25rem; font-size:0.98rem;">${escapeHtml(p.title)}</h3>
+            <p class="text-sm muted mb-0">${escapeHtml(p.summary)}</p>
+          </article>
+        `).join("");
+
+        host.querySelectorAll("[data-unpin]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = btn.getAttribute("data-unpin");
+            window.ClinicalStudio.state.pinned = window.ClinicalStudio.state.pinned.filter((x) => x.id !== id);
+            window.ClinicalStudio.saveState(window.ClinicalStudio.state);
+            renderPinnedDeck();
+          });
+        });
+      }
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      document.getElementById("seed-starter-pins").addEventListener("click", () => {
+        const existing = new Set(window.ClinicalStudio.state.pinned.map((x) => x.id));
+        for (const item of STARTER_PINS) {
+          if (!existing.has(item.id)) window.ClinicalStudio.state.pinned.push(item);
+        }
+        window.ClinicalStudio.saveState(window.ClinicalStudio.state);
+        renderPinnedDeck();
+      });
+
+      document.getElementById("clear-pins-btn").addEventListener("click", () => {
+        window.ClinicalStudio.state.pinned = [];
+        window.ClinicalStudio.saveState(window.ClinicalStudio.state);
+        renderPinnedDeck();
+      });
+
+      document.getElementById("cache-wasm-btn").addEventListener("click", () => {
+        window.ClinicalStudio.cachePyodideForOffline();
+      });
+
+      window.ClinicalStudio.initPWA("./sw.js");
+      window.ClinicalStudio.renderMath();
+      renderPinnedDeck();
+    })();
+  </script>
+</body>
+</html>
