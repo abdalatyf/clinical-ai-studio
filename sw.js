@@ -1,14 +1,20 @@
-/* Clinical AI Studio PWA Service Worker — 100% Self-Hosted Offline Cache */
-const CACHE_VERSION = "clinical-ai-studio-v1.1.0";
+/* Clinical AI Studio PWA v2.0 Service Worker — 100% Self-Hosted Offline Cache */
+const CACHE_VERSION = "clinical-ai-studio-v2.0.0";
 
 const APP_SHELL_ASSETS = [
   "./",
   "./index.html",
+  "./manifest.webmanifest",
+  "./styles.css",
+  "./engine.js",
+  "./spen-canvas.js",
+  "./canvas-widgets.js",
+  "./pyodide-worker.js",
+  "./chapters/index.json",
+  "./chapters/3_0_1.json",
+  "./chapters/3_1_1.json",
   "./chapters/module_3_0_1.html",
   "./chapters/module_3_1_1.html",
-  "./manifest.webmanifest",
-  "./assets/css/studio.css",
-  "./assets/js/studio.js",
   "./assets/icons/icon-192.svg",
   "./assets/icons/icon-512.svg",
   "./assets/vendor/katex/katex.min.css",
@@ -50,7 +56,6 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_VERSION).then(async (cache) => {
       await cache.addAll(APP_SHELL_ASSETS);
-      // Warm Pyodide/NumPy quietly in background if network allows without blocking install
       Promise.allSettled(PYODIDE_OFFLINE_ASSETS.map((url) => cache.add(url))).catch(() => {});
     }).then(() => self.skipWaiting())
   );
@@ -84,7 +89,6 @@ self.addEventListener("fetch", (event) => {
   const reqUrl = new URL(event.request.url);
   if (reqUrl.origin !== self.location.origin) return;
 
-  // Cache-first for static vendored assets (KaTeX, Pyodide, CSS, JS, Icons)
   if (reqUrl.pathname.includes("/assets/")) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
@@ -101,7 +105,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Network-first with offline cache fallback for HTML documents
   event.respondWith(
     fetch(event.request)
       .then((resp) => {

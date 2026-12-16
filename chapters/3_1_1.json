@@ -1,0 +1,141 @@
+{
+  "module_id": "3.1.1",
+  "title": "Eigenvalues, SVD & Patient-Level Clinical PCA From Scratch",
+  "track": 3,
+  "runtime_mode": "pyodide",
+  "subtitle": "Deisenroth MML Ch. 4 & 10 · Géron Ch. 7 · Bruce Ch. 7 · Building Directly on Module 3.0.1",
+  "gate0_cold_recall": [
+    {
+      "id": "cr_311_shapes",
+      "source": "Module 3.0.1 (Linear Algebra Bridge)",
+      "prompt": "If standardized data Z_val has shape (20, 5) and PCA basis W stores top-2 eigenvectors as columns (5, 2), how do you project Z_val — and how does sklearn's pca.components_ differ?",
+      "rubric": "Column-basis projects via Z_val @ W -> (20, 2). sklearn stores principal components as rows (2, 5), so it projects via Z_val @ pca.components_.T.",
+      "fail_criteria": "Auto-FAIL if inner dimensions do not match or transpose orientation on sklearn components_ is backwards."
+    },
+    {
+      "id": "cr_311_ddof",
+      "source": "Track 02 (Sample Statistics)",
+      "prompt": "Why does sample covariance C = (Z.T @ Z) / (n - 1) divide by (n - 1), and what happens if np.std(x) uses default ddof=0?",
+      "rubric": "Sample variance/covariance uses Bessel's correction (n - 1) = ddof=1; NumPy defaults to ddof=0 (population N), creating a systematic bias on small cohorts.",
+      "fail_criteria": "Auto-FAIL if learner claims NumPy std() defaults to ddof=1."
+    },
+    {
+      "id": "cr_311_lead",
+      "source": "Track 02 (EHR Window SQL)",
+      "prompt": "Why must longitudinal cohort features avoid scaling or imputing across Train + Val together before patient-grouped CV splitting?",
+      "rubric": "Fitting mean/std on combined X leaks future validation distribution stats into training standardization, falsely inflating offline performance.",
+      "fail_criteria": "Auto-FAIL if answer ignores validation data distribution leakage."
+    }
+  ],
+  "stage1_intuition": {
+    "preflight_videos": [
+      {
+        "title": "3Blue1Brown — Eigenvectors and eigenvalues",
+        "duration": "~17 min",
+        "why": "Visualizes Cv = lambda v as axes that stretch without rotating — direct continuation of 3.0.1.",
+        "url": "https://www.youtube.com/watch?v=PFDu9oVAE-g"
+      },
+      {
+        "title": "StatQuest — Principal Component Analysis (PCA), Step-by-Step",
+        "duration": "~21 min",
+        "why": "Walks step-by-step through centering, maximizing variance along PC1, and scree explained variance.",
+        "url": "https://www.youtube.com/watch?v=FgakZw6K1QQ"
+      }
+    ],
+    "arabic_glossary": [
+      { "sym": "$C = \\frac{1}{n-1} Z^\\top Z$", "en": "Sample Covariance Matrix", "ar": "مصفوفة التغاير", "np": "(Z.T @ Z) / (len(Z) - 1)" },
+      { "sym": "$C \\boldsymbol{v}_k = \\lambda_k \\boldsymbol{v}_k$", "en": "Eigenvector & Eigenvalue", "ar": "المتجه الذاتي والقيمة الذاتية", "np": "np.linalg.eigh(C)" },
+      { "sym": "$\\lambda_k / \\sum_j \\lambda_j$", "en": "Explained Variance Ratio", "ar": "نسبة التباين المفسَّر", "np": "evals / evals.sum()" },
+      { "sym": "$Z = U \\Sigma V^\\top$", "en": "Singular Value Decomposition (SVD)", "ar": "تحليل القيم المنفردة", "np": "np.linalg.svd(Z, full_matrices=False)" }
+    ],
+    "bedside_isomorphism": "Raw PCA without z-scoring compares Platelets (~250,000/µL) and Creatinine (~1.2 mg/dL) on raw unit size — just like panicking over a 10-point Platelet wiggle while missing a fatal 2.0 mg/dL Creatinine surge. Z-scoring converts every biomarker to standard deviations above/below clinical baseline.",
+    "anatomy_strips": [
+      { "sym": "$Z_{ij} = \\frac{X_{ij} - \\mu_{j,\\text{train}}}{\\sigma_{j,\\text{train}}}$", "desc": "Standardize Val using ONLY Train stats.", "ar": "توحيد المقاييس القياسي", "np": "(X - mu_tr) / sd_tr", "tone": "cyan" },
+      { "sym": "$C = \\frac{1}{n-1} Z^\\top Z$", "desc": "D×D symmetric PSD biomarker covariance.", "ar": "مصفوفة التغاير", "np": "(Z.T @ Z) / (n - 1)", "tone": "emerald" },
+      { "sym": "$\\boldsymbol{v}_1, \\dots, \\boldsymbol{v}_k$", "desc": "Top k orthogonal variance axes (eigenvecs).", "ar": "المكونات الرئيسية", "np": "vecs[:, ::-1][:, :k]", "tone": "amber" },
+      { "sym": "$\\pm \\boldsymbol{v}_k$", "desc": "Sign flip invariance (same axis direction).", "ar": "اتجاه المحور", "np": "np.abs(Z @ W)", "tone": "rose" }
+    ],
+    "tiny_steppers": [
+      {
+        "id": "ts_311_pca",
+        "title": "Tiny-Numbers Stepper: From 2×2 Symmetric Covariance C to PC1 Variance Ratio",
+        "intro": "After Module 3.0.1, you know C v = lambda v means direction stays unchanged. Trace a 2-biomarker lupus lab covariance matrix:",
+        "steps": [
+          "<strong>Step 1 — Symmetric Covariance Matrix:</strong> Suppose standardized CRP &amp; ESR give $C = \\begin{bmatrix} 1.0 & 0.6 \\\\ 0.6 & 1.0 \\end{bmatrix}$. Diagonal `1.0` = unit variance of each standardized biomarker; off-diagonal `0.6` = strong positive correlation.",
+          "<strong>Step 2 — Check Vector $v_1 = [1, 1]^\\top$:</strong> Multiply $C v_1 = \\begin{bmatrix} 1(1)+0.6(1) \\\\ 0.6(1)+1(1) \\end{bmatrix} = \\begin{bmatrix} 1.6 \\\\ 1.6 \\end{bmatrix} = 1.6\\,v_1$. That means $\\lambda_1 = \\mathbf{1.6}$!",
+          "<strong>Step 3 — Orthogonal Axis $v_2 = [1, -1]^\\top$ &amp; Variance Ratio:</strong> $C v_2 = [0.4, -0.4]^\\top = 0.4\\,v_2 \\implies \\lambda_2 = \\mathbf{0.4}$. Total variance $= 1.6 + 0.4 = 2.0$, so PC1 captures $1.6 / 2.0 = \\mathbf{80\\%}$!"
+        ]
+      }
+    ],
+    "canvas_widget": {
+      "type": "pca_variance_slider",
+      "params": [
+        { "key": "scale_ratio", "label": "Platelet / Creatinine Scale Ratio", "min": 1, "max": 1000, "step": 1, "default": 1000 }
+      ]
+    },
+    "twin_trace": {
+      "leaked_label": "LEAKED: Full-Cohort Z + Ascending eigh",
+      "true_label": "TRUE: Train-Only Z + Descending [::-1]",
+      "diff_line_index": 2,
+      "leaked_code": "mu, sd = X_all.mean(0), X_all.std(0, ddof=1)  # LEAKED!\nZ_tr = (X_tr - mu) / sd\nvals, vecs = np.linalg.eigh((Z_tr.T @ Z_tr)/(len(Z_tr)-1))\nW = vecs[:, :k]   # ASCENDING smallest noise variance!",
+      "true_code": "mu, sd = X_tr.mean(0), X_tr.std(0, ddof=1)    # TRAIN ONLY!\nZ_tr, Z_va = (X_tr - mu) / sd, (X_va - mu) / sd\nvals, vecs = np.linalg.eigh((Z_tr.T @ Z_tr)/(len(Z_tr)-1))\nW = vecs[:, ::-1][:, :k]  # STRICTLY DESCENDING!"
+    },
+    "api_2026_override": "Production scikit-learn `PCA` runs `np.linalg.svd(Z_centered, full_matrices=False)` instead of forming `Z.T @ Z` directly (preventing condition-number squaring), returns sorted descending components, and fits inside a `ColumnTransformer`/`Pipeline`.",
+    "top_confusions": [
+      { "q": "Does np.linalg.eigh return eigenvalues in descending order?", "a": "No! eigh strictly returns ASCENDING order (smallest first). Slicing vecs[:, :k] without [::-1] picks pure noise components." },
+      { "q": "Why does PCA eigenvector sign (+/-1) not fail tests?", "a": "If v is a unit eigenvector of C, then -v is equally unit-length along the exact same line. Tests verify np.abs(Z_custom) vs np.abs(Z_sklearn)." }
+    ]
+  },
+  "stage2_math_gate": {
+    "prompt_latex": "Given a standardized 2×2 diagonal covariance matrix $\\Sigma = \\text{diag}(4, 1) = \\begin{bmatrix} 4 & 0 \\\\ 0 & 1 \\end{bmatrix}$, compute the proportion of total variance explained by PC1 (as a decimal between 0 and 1).",
+    "numeric_locks": [
+      { "id": "pc1_var", "label": "PC1 Explained Variance Ratio (decimal)", "target": 0.80, "tolerance": 0.01 }
+    ],
+    "locked_derivation_latex": "$$\\text{Explained Ratio (PC1)} = \\frac{\\lambda_1}{\\lambda_1 + \\lambda_2} = \\frac{4}{4 + 1} = 0.80 \\ (80\\%)$$"
+  },
+  "stage3_bug_hunt": [
+    {
+      "id": "bug_311_eigh",
+      "clinical_context": "Rheumatology Biomarker PCA Eigendecomposition",
+      "buggy_code": "import numpy as np\ndef pca_top_k(Z_train, k):\n    cov = (Z_train.T @ Z_train) / (Z_train.shape[0] - 1)\n    vals, vecs = np.linalg.eigh(cov)\n    W = vecs[:, :k]\n    return Z_train @ W, vals[:k] / vals.sum()",
+      "buggy_lines": [5, 6],
+      "eipe_prompt": "In one sentence, explain what silent clinical failure lines 5-6 cause.",
+      "hidden_assert_code": "Z_t = np.column_stack([np.linspace(-2, 2, 20), np.linspace(-0.2, 0.2, 20)])\n_, ratio = pca_top_k(Z_t, 1)\nassert ratio[0] > 0.99",
+      "fail_criteria": "Auto-FAIL if learner misses ascending sort order of np.linalg.eigh."
+    },
+    {
+      "id": "bug_311_leak",
+      "clinical_context": "Train / Validation Biomarker Standardization Split",
+      "buggy_code": "import numpy as np\ndef standardize_split(X_train, X_val):\n    X_all = np.vstack([X_train, X_val])\n    mu = X_all.mean(axis=0)\n    sd = X_all.std(axis=0, ddof=1)\n    return (X_train - mu) / sd, (X_val - mu) / sd",
+      "buggy_lines": [3, 4, 5],
+      "eipe_prompt": "Explain how computing mu/sd over X_all corrupts validation integrity.",
+      "hidden_assert_code": "X_tr = np.array([[10.0, 1.0], [12.0, 2.0], [14.0, 3.0]])\nX_va = np.array([[100.0, 50.0], [200.0, 90.0]])\nZ_tr, _ = standardize_split(X_tr, X_va)\nassert np.allclose(Z_tr.mean(axis=0), 0.0, atol=1e-8)",
+      "fail_criteria": "Auto-FAIL if learner leaves X_val statistics inside train mu/sd."
+    }
+  ],
+  "stage4_paradox_lab": {
+    "code": "import numpy as np\nC = np.diag([2.0, 50.0, 0.5])\nvals, vecs = np.linalg.eigh(C)\nprint('eigh vals:', vals)\nprint('naive top1 var:', float(vecs[:, 0].T @ C @ vecs[:, 0]))",
+    "prediction_prompt": "Before running, predict the exact sorted order of 'eigh vals' and the variance captured by naive 'vecs[:, 0]':",
+    "explanation": "np.linalg.eigh always returns ASCENDING eigenvalues [0.5, 2.0, 50.0], so naive vecs[:, 0] captures 0.5 (smallest 0.95% noise) instead of 50.0 (95.2% signal)!"
+  },
+  "stage5_checklist": [
+    { "id": "c1", "label": "I standardize features using ONLY X_train mean & ddof=1 std before applying to X_val." },
+    { "id": "c2", "label": "I explicitly sort np.linalg.eigh descending ([::-1]) or use centered np.linalg.svd." },
+    { "id": "c3", "label": "I understand why ±1 eigenvector sign flips preserve PCA subspace equivalence." },
+    { "id": "c4", "label": "I can spot unit-scale bias when Platelets (~250k) are mixed with Creatinine (~1.2) unscaled." }
+  ],
+  "pin_candidates": [
+    {
+      "id": "pin_311_eigh",
+      "module": "Module 3.1.1",
+      "title": "np.linalg.eigh Returns ASCENDING Order",
+      "summary": "Always reverse eigvals[::-1] and eigvecs[:, ::-1] after eigh(cov), or use centered np.linalg.svd(Z, full_matrices=False)."
+    },
+    {
+      "id": "pin_311_scale",
+      "module": "Module 3.1.1",
+      "title": "Train-Only Standardization Before Clinical PCA",
+      "summary": "Fit mu and ddof=1 std strictly on X_train before transforming X_val so mixed clinical units (Platelets vs Creatinine) do not distort PC1."
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "track_title": "Track 03: Healthcare Machine Learning Engineer & Clinical Data Scientist",
+  "modules": [
+    {
+      "module_id": "3.0.1",
+      "cartridge": "chapters/3_0_1.json",
+      "topic": "Topic 3.0 · Math Bridge",
+      "title": "Vectors, Matrix Shapes, Dot Products & 2×2 Geometry",
+      "source_note": "Nield Ch. 4 · Prince App. A–B · Arabic Bridge",
+      "summary": "Notation anatomy strips, Arabic Thanawiya Azharia glossary, 3-patient step-by-step arithmetic, 2D dot-product & matrix transformation canvases, and * vs @ Pyodide traps.",
+      "status": "live"
+    },
+    {
+      "module_id": "3.0.2",
+      "topic": "Topic 3.0 · Math Bridge",
+      "title": "Functions, e^x / ln(x), Partial Derivatives & Chain Rule",
+      "source_note": "Nield Ch. 1 · 3Blue1Brown Calculus",
+      "summary": "Arabic قاعدة السلسلة bridge, partial derivative step-by-step trace, and 1D/2D convex descent.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.0.3",
+      "topic": "Topic 3.0 · Math Bridge",
+      "title": "Clinical Bayes PPV, Sample Variance & Covariance",
+      "source_note": "Nield Ch. 2–3 · Prince App. C · StatQuest",
+      "summary": "Base-rate collapse visualizers, unbiased ddof=1 variance, and hand-worked sample covariance matrix C.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.1.1",
+      "cartridge": "chapters/3_1_1.json",
+      "topic": "Topic 3.1 · Supporting Repo",
+      "title": "Eigenvalues, SVD & Patient-Level Clinical PCA",
+      "source_note": "Deisenroth Ch. 4 & 10 · Géron Ch. 7 · Bruce Ch. 7",
+      "summary": "Platelet-vs-Creatinine PCA scale trap simulator, 2×2 eigenvalue S Pen lock, train-only Twin-Trace, eigh ascending bug hunt, and Pyodide SVD parity tests.",
+      "status": "live"
+    },
+    {
+      "module_id": "3.1.2",
+      "topic": "Topic 3.1 · Supporting Repo",
+      "title": "Matrix Calculus & Reverse-Mode Autograd",
+      "source_note": "Deisenroth Ch. 5 · Géron Ch. 10",
+      "summary": "Shape-first Jacobians, diamond-DAG gradient accumulation vs. overwrite bug, topological backward() & finite-difference check.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.1.3",
+      "topic": "Topic 3.1 · Supporting Repo",
+      "title": "MLE (MSE/BCE) & Adam Bias Correction",
+      "source_note": "Kingma & Ba · MML Ch. 7",
+      "summary": "Log-Sum-Exp stability lab, Adam moment bias correction at t=1, and weight decay bias exclusion.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.2.1",
+      "topic": "Topic 3.2 · Supporting Repo",
+      "title": "Vectorized Regression & Piecewise Sigmoid",
+      "source_note": "Géron Ch. 4 · Bruce Ch. 5",
+      "summary": "Extreme logit overflow (z=-800), Ridge L2 bias invariance, and Normal Equation scaling.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.2.2",
+      "topic": "Topic 3.2 · Supporting Repo",
+      "title": "Leakage-Free Pipelines & Group / Temporal CV",
+      "source_note": "Huyen Ch. 5 · Steyerberg Ch. 7 & 17",
+      "summary": "Pre-split SMOTE/scaler leakage trap, StratifiedGroupKFold vs. temporal split drift on UCI 130-US.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.2.3",
+      "topic": "Topic 3.2 · MDCG 2025-6",
+      "title": "Clinical Calibration, PR-AUC & Subgroup Fairness",
+      "source_note": "Steyerberg Ch. 15–16 · Huyen Ch. 4",
+      "summary": "2% sepsis PPV collapse, Steyerberg calibration slope/intercept, Decision Curve Net Benefit & FNR fairness.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.3.1",
+      "topic": "Topic 3.3 · Primary Project #3",
+      "title": "XGBoost Hessians & MNAR Sparsity Routing",
+      "source_note": "Chen & Guestrin · Steyerberg Ch. 7",
+      "summary": "Second-order leaf gain, default NaN branch routing vs. naive median imputation, eval_set leaks.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.3.2",
+      "topic": "Topic 3.3 · Primary Project #3",
+      "title": "Optuna TPE Tuning & Nested CV",
+      "source_note": "Optuna · Huyen Ch. 6",
+      "summary": "TPE density conditioning, max_depth/min_child_weight regularization, and reproducible grouped CV.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.3.3",
+      "topic": "Topic 3.3 · Primary Project #3",
+      "title": "TreeSHAP Explainability & Causal Pitfalls",
+      "source_note": "Lundberg · Molnar LMU · Huyen Ch. 11",
+      "summary": "Log-odds vs. probability waterfall interpretation, correlated lab attribution, and confounding by indication.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.4.1",
+      "topic": "Topic 3.4 · Primary Project #4",
+      "title": "FastAPI Lifespan, Pydantic V2 & Abstention Gate",
+      "source_note": "FastAPI · Pydantic V2 · MDCG 2025-6",
+      "summary": "Schema order skew, None -> np.nan mapping, 422 physiological bounds & OOD escalation gate.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.4.2",
+      "topic": "Topic 3.4 · Primary Project #4",
+      "title": "API Contract, Permutation & Monotonicity QA",
+      "source_note": "pytest · TestClient",
+      "summary": "with TestClient(app) lifespan execution, JSON permutation invariance, and acuity direction checks.",
+      "status": "queued"
+    },
+    {
+      "module_id": "3.4.3",
+      "topic": "Topic 3.4 · Primary Project #4",
+      "title": "Slim ML Containers, libgomp1 & Non-Root CI",
+      "source_note": "Docker · Huyen Ch. 10",
+      "summary": "0.0.0.0 vs. 127.0.0.1 trap, Copy-on-Write layer ordering, .dockerignore, and OpenMP runtime.",
+      "status": "queued"
+    }
+  ],
+  "literature": [
+    { "source": "Nield — Essential Math for Data Science (O'Reilly)", "role": "T3.0 Math Bridge Anchor", "scope": "T3.0.1–3.0.3 Vectors, Calculus, Bayes & Covariance" },
+    { "source": "Steyerberg — Clinical Prediction Models (2nd Ed.)", "role": "Medical-AI Validation Moat", "scope": "T3.2–3.3 MNAR, Calibration Slope, Decision Curves & Temporal Splits" },
+    { "source": "Molnar — Interpretable Machine Learning (LMU)", "role": "Rigorous XAI & Fairness", "scope": "T3.3.3 TreeSHAP correlated feature distortion & subgroup audits" },
+    { "source": "Deisenroth / Géron / Bruce / Huyen", "role": "Track 03 Core Mechanics", "scope": "T3.1–3.4 Eigenvalues/PCA, Sklearn Pipelines, XGBoost, MLOps" },
+    { "source": "Prince — Understanding Deep Learning (MIT Press)", "role": "Track 04 Visual Math + T3.0 App.", "scope": "App. A–C Math Bridge & T4.1–4.3 ResNets, U-Net, Multimodal VLM" },
+    { "source": "Raschka — Build an LLM (From Scratch) + MedGemma 2", "role": "Track 05–06 Architecture", "scope": "T5.1–5.4 Causal GPT, LoRA Tool-Calling, OSCEs & MedCalc-Bench" }
+  ]
+}

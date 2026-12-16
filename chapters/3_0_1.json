@@ -1,0 +1,134 @@
+{
+  "module_id": "3.0.1",
+  "title": "Vectors, Matrix Shapes, Dot Products & 2×2 Linear Geometry",
+  "track": 3,
+  "runtime_mode": "pyodide",
+  "subtitle": "Topic 3.0 Math Bridge · Arabic Thanawiya → English ML Notation · Nield Ch. 4 & Prince App. A–B",
+  "gate0_cold_recall": [
+    {
+      "id": "cr_301_sql",
+      "source": "Track 02 (EHR Cohort SQL)",
+      "prompt": "In a 30-day hospital readmission query, why must LEAD(admittime) OVER (PARTITION BY subject_id ORDER BY admittime) execute BEFORE filtering out inpatient deaths (hospital_expire_flag = 1)?",
+      "rubric": "Removing terminal stays first stitches an earlier surviving discharge directly onto a later unrelated stay, creating a false readmission link or corrupted follow-up gap.",
+      "fail_criteria": "Auto-FAIL if answer only mentions syntax without explaining broken stay sequence / false readmission edge."
+    },
+    {
+      "id": "cr_301_bins",
+      "source": "Track 02 (Clinical Staging Bins)",
+      "prompt": "If you bin KDIGO eGFR stages with pd.cut(..., bins=[0, 60, 90, 200]) using default parameters, which stage captures exact eGFR = 60.0 and why is that clinically wrong?",
+      "rubric": "Default right=True builds right-closed (0, 60], trapping exact 60.0 in Stage 3a instead of Stage 2 [60, 90). Clinical guidelines require right=False.",
+      "fail_criteria": "Auto-FAIL if learner confuses right=False with NaN handling."
+    }
+  ],
+  "stage1_intuition": {
+    "preflight_videos": [
+      {
+        "title": "3Blue1Brown — Vectors, what even are they?",
+        "duration": "~10 min",
+        "why": "Builds spatial intuition for vectors as arrows + lab coordinate lists before equations.",
+        "url": "https://www.youtube.com/watch?v=fNk_zzaMoSs"
+      },
+      {
+        "title": "3Blue1Brown — Matrix multiplication as composition",
+        "duration": "~10 min",
+        "why": "Shows how a 2×2 matrix rotates and stretches space without memorizing arbitrary rules.",
+        "url": "https://www.youtube.com/watch?v=XkY2DOUCWMU"
+      }
+    ],
+    "arabic_glossary": [
+      { "sym": "$\\boldsymbol{x} \\in \\mathbb{R}^D$", "en": "1D Feature Vector ($D$ biomarkers)", "ar": "متجه في فضاء بعده ن", "np": "x = np.array([140.0, 1.8])" },
+      { "sym": "$X \\in \\mathbb{R}^{N \\times D}$", "en": "Cohort Matrix ($N$ rows $\\times$ $D$ cols)", "ar": "مصفوفة على النظم ص × ع", "np": "X.shape == (N, D)" },
+      { "sym": "$\\|\\boldsymbol{x}\\|_2$", "en": "$L_2$ Euclidean Norm (length)", "ar": "معيار المتجه", "np": "np.linalg.norm(x)" },
+      { "sym": "$\\boldsymbol{a}^\\top \\boldsymbol{b}$", "en": "Dot / Inner Product", "ar": "الضرب القياسي للمتجهين", "np": "a @ b" },
+      { "sym": "$X^\\top$", "en": "Matrix Transpose", "ar": "مدوّر المصفوفة", "np": "X.T" },
+      { "sym": "$\\det(A), \\ A^{-1}$", "en": "Determinant & Inverse", "ar": "المحددة والمعكوس الضربي", "np": "np.linalg.det(A)" }
+    ],
+    "bedside_isomorphism": "Every clinical risk score (z = w_1 * Lactate + w_2 * Creatinine = w^T x) is literally a dot product measuring how strongly a patient vector aligns with a physiological risk axis w.",
+    "anatomy_strips": [
+      { "sym": "$X \\in \\mathbb{R}^{N \\times D}$", "desc": "N patient rows by D real lab columns.", "ar": "مصفوفة البيانات", "np": "X.shape == (N, D)", "tone": "cyan" },
+      { "sym": "$\\boldsymbol{x}_i$", "desc": "Row vector i (one encounter across D labs).", "ar": "صف المريض i", "np": "X[i, :]  # (D,)", "tone": "emerald" },
+      { "sym": "$\\boldsymbol{a}^\\top \\boldsymbol{b} = \\sum a_j b_j$", "desc": "Multiply matching coords and sum.", "ar": "الضرب القياسي", "np": "float(a @ b)", "tone": "amber" },
+      { "sym": "$\\cos\\theta = \\frac{\\boldsymbol{a}\\cdot\\boldsymbol{b}}{\\|\\boldsymbol{a}\\|_2\\|\\boldsymbol{b}\\|_2}$", "desc": "Direction similarity (+1 same, 0 orthogonal).", "ar": "جيب تمام الزاوية", "np": "(a@b)/(norm(a)*norm(b))", "tone": "rose" }
+    ],
+    "tiny_steppers": [
+      {
+        "id": "ts_301_matrix",
+        "title": "Tiny-Numbers Stepper: Score 3 ICU Patients With Matrix Multiplication X @ w",
+        "intro": "Given 3 patients with [Lactate, Creatinine] in X (3×2) and clinical weight vector w = [0.5, 2.0]^T (2×1), compute every output entry by hand before touching Python:",
+        "steps": [
+          "<strong>Step 1 — Check Inner Dimensions:</strong> $X$ is $(3 \\times 2)$ and $w$ is $(2 \\times 1)$. The inner dimensions touch ($2 = 2$), leaving outer shape $(3 \\times 1)$ — one score per patient.",
+          "<strong>Step 2 — Row 1 &amp; Row 2 Dot Products:</strong><br>Patient 1 $[2.0,\\ 1.0]$: $(2.0)(0.5) + (1.0)(2.0) = 1.0 + 2.0 = \\mathbf{3.0}$.<br>Patient 2 $[1.0,\\ 4.0]$: $(1.0)(0.5) + (4.0)(2.0) = 0.5 + 8.0 = \\mathbf{8.5}$.",
+          "<strong>Step 3 — Row 3 &amp; Transpose Rule:</strong><br>Patient 3 $[3.0,\\ 0.0]$: $(3.0)(0.5) + (0)(2.0) = \\mathbf{1.5} \\implies [3.0,\\ 8.5,\\ 1.5]^\\top$. If weights were stored as row $(1, 2)$, multiply <code>X @ w.T</code>!"
+        ]
+      }
+    ],
+    "canvas_widget": {
+      "type": "vector_dot_and_transform"
+    },
+    "twin_trace": {
+      "leaked_label": "BUGGY: * & 1D Residual [(N, N) Matrix!]",
+      "true_label": "SAFE: @ & Aligned Shapes [(N, 1) Scores]",
+      "diff_line_index": 2,
+      "leaked_code": "# Buggy AI Draft (no SyntaxError raised!)\nscores = X * w_1d            # returns (N, D) instead of (N, 1)\nerr = y_pred_col - y_true_1d # (N,1) - (N,) broadcasts to (N, N)!",
+      "true_code": "# Safe Vectorized Linear Algebra\nscores = X @ w_col           # (N, D) @ (D, 1) -> (N, 1) scores\nerr = y_pred_col.ravel() - y_true_1d # strict (N,) 1-to-1 patient diff"
+    },
+    "api_2026_override": "In NumPy >= 2.0 and modern PyTorch/ML codebases, always use the `@` matrix operator rather than legacy `np.matrix` (deprecated/removed mindset) or ambiguous `*`, and align `(N, 1)` vs `(N,)` explicitly.",
+    "top_confusions": [
+      { "q": "Why does (50, 1) - (50,) NOT raise a ValueError in NumPy?", "a": "NumPy aligns trailing axes right-to-left: (50, 1) and (1, 50) both stretch along the 1 axes to produce a silent 50×50 pairwise difference matrix!" },
+      { "q": "When is det(A) = 0 clinically meaningful?", "a": "Zero determinant means two biomarkers are exact linear copies (e.g., Weight_kg and Weight_g). Space collapses onto a line, so Normal Equation inversion (X^T X)^-1 fails." }
+    ]
+  },
+  "stage2_math_gate": {
+    "prompt_latex": "Practice with the S Pen pad first: (1) Compute the weighted patient risk score $z = [2.0, 1.0] \\cdot [0.5, 2.0]^\\top$. (2) Compute $\\det(A) = ad - bc$ for $A = \\begin{bmatrix} 3 & 1 \\\\ 2 & 4 \\end{bmatrix}$.",
+    "numeric_locks": [
+      { "id": "lock_dot", "label": "1. Patient Risk Score z = [2, 1] · [0.5, 2.0]", "target": 3.0, "tolerance": 0.01 },
+      { "id": "lock_det", "label": "2. Determinant det([[3, 1], [2, 4]])", "target": 10.0, "tolerance": 0.01 }
+    ],
+    "locked_derivation_latex": "$$z = (2.0)(0.5) + (1.0)(2.0) = 1.0 + 2.0 = 3.0, \\qquad \\det(A) = (3)(4) - (1)(2) = 12 - 2 = 10$$"
+  },
+  "stage3_bug_hunt": [
+    {
+      "id": "bug_301_matmul",
+      "clinical_context": "Linear ICU Risk Scoring Function (* vs. @ + Transpose Check)",
+      "buggy_code": "import numpy as np\ndef score_patients(X, W_rows):\n    # X: (4, 2), W_rows: (1, 2) row-oriented weights\n    return X * W_rows",
+      "buggy_lines": [4],
+      "eipe_prompt": "In one plain-English sentence, explain why line 4 silently corrupts downstream patient risk scoring.",
+      "hidden_assert_code": "X_t = np.array([[2.0, 1.0], [1.0, 4.0], [3.0, 0.0], [0.0, 1.0]])\nW_t = np.array([[0.5, 2.0]])\nout = score_patients(X_t, W_t)\nassert out.shape == (4, 1) and np.allclose(out.ravel(), [3.0, 8.5, 1.5, 2.0])",
+      "fail_criteria": "Auto-FAIL if learner confuses elementwise * with matrix dot product @ or forgets .T on (1, 2) weights."
+    },
+    {
+      "id": "bug_301_broadcast",
+      "clinical_context": "Residual Error Shape Guard ((N, 1) vs. (N,))",
+      "buggy_code": "import numpy as np\ndef mean_squared_error(y_pred_col, y_true_1d):\n    diff = y_pred_col - y_true_1d\n    return diff.shape, float(np.mean(diff ** 2))",
+      "buggy_lines": [3],
+      "eipe_prompt": "Explain what wrong matrix shape line 3 creates and why it ruins MSE when shapes differ.",
+      "hidden_assert_code": "yp = np.array([[1.0], [2.0], [4.0]])\nyt = np.array([1.0, 3.0, 2.0])\nshp, val = mean_squared_error(yp, yt)\nassert shp[0] == 3 and (shp == (3,) or shp == (3, 1)) and np.isclose(val, (0 + 1 + 4) / 3.0)",
+      "fail_criteria": "Auto-FAIL if learner misses the silent (3, 3) outer broadcast."
+    }
+  ],
+  "stage4_paradox_lab": {
+    "code": "import numpy as np\ny_pred = np.array([[3.0], [8.5], [1.5]])\ny_true = np.array([1.0, 9.0, 2.0])\nprint('shape:', (y_pred - y_true).shape)\nv_zero = np.array([0.0, 0.0])\nv_ref  = np.array([1.0, 2.0])\nprint('cosine:', (v_zero @ v_ref) / (np.linalg.norm(v_zero) * np.linalg.norm(v_ref)))",
+    "prediction_prompt": "Before running, predict the exact printed shape of (y_pred - y_true) and what value 'cosine' will print for v_zero = [0, 0]:",
+    "explanation": "(3, 1) - (3,) silently expands into a (3, 3) pairwise difference matrix instead of length-3 error vector, and unguarded 0 / 0 yields NaN instead of raising or returning 0.0."
+  },
+  "stage5_checklist": [
+    { "id": "c1", "label": "I can map Arabic secondary terms (الضرب القياسي, مدوّر المصفوفة, المحددة) directly to ML symbols & NumPy." },
+    { "id": "c2", "label": "I verify inner dimensions touch (N×D) @ (D×K) -> (N×K) before multiplying." },
+    { "id": "c3", "label": "I guard against (N, 1) - (N,) outer broadcasting bugs and zero-norm cosine NaNs." },
+    { "id": "c4", "label": "I see how det(A)=0 means collinear collapse and why symmetric eigen-directions don't rotate." }
+  ],
+  "pin_candidates": [
+    {
+      "id": "pin_301_rosetta",
+      "module": "Module 3.0.1",
+      "title": "Arabic ↔ English ML Shapes & Symbols",
+      "summary": "Row count N first, feature count D second: X in R^(N x D). Dot = الضرب القياسي (@); Norm = معيار المتجه; Transpose = مدوّر المصفوفة (.T); Determinant = المحددة."
+    },
+    {
+      "id": "pin_301_broadcast",
+      "module": "Module 3.0.1",
+      "title": "Avoid Silent (N, 1) - (N,) Outer Broadcast",
+      "summary": "Subtracting 1D (N,) from 2D (N, 1) builds an N x N matrix without raising an error; align via .ravel() or .reshape(-1, 1) before MSE/BCE."
+    }
+  ]
+}
