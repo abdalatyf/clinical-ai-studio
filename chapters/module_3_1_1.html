@@ -714,7 +714,7 @@ Status: READY FOR 5-MIN LAPTOP ORAL FALSIFICATION GRILL -> EXAM 3.1.1`;
         document.getElementById("twin-status-badge").className = isBuggy ? "badge badge-rose" : "badge badge-live";
 
         document.getElementById("twin-code-view").textContent = isBuggy
-`# Script A: AI-Generated Pitfalls
+          ? `# Script A: AI-Generated Pitfalls
 mu = X_all.mean(axis=0)          # <-- BUG 1: fits on Train + Val!
 sd = X_all.std(axis=0, ddof=1)
 Z_train, Z_val = (X_train - mu)/sd, (X_val - mu)/sd
